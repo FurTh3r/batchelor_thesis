@@ -1,0 +1,270 @@
+\chapter[Esperimenti e Verifica delle Ontologie]{Esperimenti e Verifica delle Ontologie}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Definizione della struttura dell'ontologia per gli esperimenti}\label{ontology_structure}
+
+Per condurre gli esperimenti descritti in questa sezione, è stata adottata una T-Box, espressa attraverso il linguaggio CDuce, che permette una definizione formale dei tipi XML. Di seguito si riporta un esempio di tale struttura:
+
+\begin{minted}[breaklines=true]{ocaml}
+(* Define namespaces for various RDF, OWL, SKOS, and other related technologies. *)
+namespace skos = "http://www.w3.org/2004/02/skos/core#";;       (* SKOS - Simple Knowledge Organization System *)
+namespace owl = "http://www.w3.org/2002/07/owl#";;              (* OWL - Web Ontology Language *)
+namespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";; (* RDF - Resource Description Framework *)
+namespace www = "http://www.persone#";;                         (* Custom namespace for ontology data *)
+namespace xml = "http://www.w3.org/XML/1998/namespace";;        (* XML namespace *)
+namespace xsd = "http://www.w3.org/2001/XMLSchema#";;           (* XML Schema datatypes *)
+namespace rdfs = "http://www.w3.org/2000/01/rdf-schema#";;      (* RDF Schema *)
+
+(* Define the ontology structure using CDuce's type system. *)
+type Ontology = <rdf:RDF xml:base=String> [ Class* ] 
+
+type Class = <owl:Class rdf:about=String> [ ClassAtt* ]
+type ClassAtt = SubClass | EqClass | Label | Note
+type SubClass = <rdfs:subClassOf rdf:resource=String> []
+type EqClass  = <owl:equivalentClass> [ EqAttr ] 
+              | <owl:equivalentClass rdf:resource=String> []
+type EqAttr   = <owl:Restriction> [ AnyXml* ]
+type Label    = <rdfs:label xml:lang=String> String
+type Note     = <skos:scopeNote xml:lang=String> String;;
+\end{minted}
+
+La struttura sopra definisce un'ontologia composta da una lista di classi RDF, ognuna delle quali può contenere una serie di attributi specifici, tra cui:
+
+\begin{itemize}
+    \item \textbf{SubClass} — per rappresentare relazioni di sottoclasse;
+    \item \textbf{EqClass} — per specificare classi equivalenti, con o senza restrizioni;
+    \item \textbf{Label} — per fornire un'etichetta descrittiva con lingua specificata;
+    \item \textbf{Note} — per aggiungere una nota di ambito (scope note), utile alla comprensione strutturale.
+\end{itemize}
+
+Tutti gli elementi e attributi sono definiti con riferimenti ai namespace standard RDF, OWL, SKOS e XML, oltre a un namespace personalizzato (`www`) utilizzato per i dati dell'ontologia sperimentale.
+
+\bigskip
+
+\textbf{Nota bene:} questa struttura ha esclusivamente uno scopo illustrativo e sperimentale. Pur mantenendo la coerenza con i principali standard del \textit{Semantic Web}, l'ontologia è stata semplificata al fine di facilitare le operazioni di verifica, caricamento e manipolazione automatica da parte dell'applicazione sviluppata. Nelle ontologie reali, la complessità strutturale risulta generalmente più elevata, includendo proprietà aggiuntive, restrizioni formali, gerarchie di classi più articolate e la presenza di individui.
+
+L'utilizzo di questa rappresentazione tipata consente inoltre di sfruttare i meccanismi del linguaggio CDuce per la validazione e la trasformazione dei documenti XML, facilitando l'individuazione automatica di errori sintattici e semantici durante le fasi di test.
+
+Nei paragrafi seguenti verranno descritti nel dettaglio gli esperimenti eseguiti, facendo riferimento a questa struttura di base per dimostrare l’efficacia dell’approccio proposto.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Esperimenti sulla verifica delle ontologie}\label{correct_ontology}
+
+In questo esperimento viene mostrato un esempio di ontologia che risulta \textbf{sintatticamente e strutturalmente corretta} in riferimento alla struttura definita nella sezione~\ref{ontology_structure}.  
+Di seguito è riportato il frammento XML utilizzato come input:
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" 
+  xml:base="http://www.persone/">
+  <owl:Class rdf:about="http://www.persone#Individuo">
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+  </owl:Class>
+</rdf:RDF>
+\end{minted}
+
+Questa ontologia definisce una singola classe OWL chiamata \mintinline{xml}{Individuo}, identificata da un URI all'interno del namespace personalizzato \mintinline{xml}{http://www.persone\#}.  
+La classe è correttamente annotata con:
+
+\begin{itemize}
+    \item \mintinline{xml}{rdfs:label} — un'etichetta descrittiva in lingua italiana;
+    \item \mintinline{xml}{skos:scopeNote} — una nota di ambito che fornisce informazioni aggiuntive sulla classe.
+\end{itemize}
+
+Tutti i namespace richiesti sono dichiarati correttamente nell’intestazione del documento, rispettando le specifiche RDF/XML. Inoltre, la struttura interna del documento aderisce completamente al modello definito nel sistema a tipi di CDuce, come mostrato nella sezione~\ref{ontology_structure}.
+
+\bigskip
+
+La verifica di questo documento tramite l’interfaccia grafica dell’applicazione conferma la validità dell'ontologia. Come visibile nella figura~\ref{fig:correct-ontology}, viene mostrato il messaggio \texttt{Correct Ontology}, che segnala l'assenza di errori sia a livello sintattico che strutturale.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/correctOntology.png}
+    \caption{Messaggio di verifica positiva per un'ontologia corretta}
+    \label{fig:correct-ontology}
+\end{figure}
+
+
+\subsection{Ontologia in input: caso corretto con errore sintattico}
+\label{sec:caso-corretto-sintassi-errata}
+
+In questo esempio viene presentata un’ontologia che risulta \textbf{strutturalmente corretta}, in quanto conforme alla struttura definita nella sezione~\ref{ontology_structure}, ma \textbf{sintatticamente errata}.  
+L'errore risiede nell'assenza di un simbolo \mintinline{xml}{>} di chiusura nell'ultimo tag XML, rendendo l’intero documento non ben formato. Di seguito riportiamo il frammento:
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" 
+  xml:base="http://www.persone/">
+  <owl:Class rdf:about="http://www.persone#Individuo">
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+  </owl:Class>
+</rdf:RDF
+\end{minted}
+
+Il contenuto dell'ontologia è analogo a quello corretto mostrato nella sezione~\ref{correct_ontology}, con la definizione della classe \mintinline{xml}{Individuo}, dotata di un'etichetta e di una nota descrittiva. Tuttavia, l'errore di sintassi nel tag \mintinline{xml}{rdfs:label} impedisce il parsing corretto del file.
+
+\bigskip
+
+Nell'interfaccia grafica, questo errore viene rilevato automaticamente e segnalato chiaramente all’utente. Come illustrato nella figura~\ref{fig:syntax-error}, il sistema evidenzia la presenza di un problema sintattico, impedendo la prosecuzione della verifica strutturale finché l’errore non viene corretto.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/syntaxError.png}
+    \caption{Messaggio di errore sintattico nella fase di caricamento dell'ontologia}
+    \label{fig:syntax-error}
+\end{figure}
+
+\subsection{Errore semantico: classe annidata all'interno di un'altra classe}
+\label{sec:errore-semantico-annidamento}
+
+In questo esempio viene mostrata un'ontologia contenente un \textbf{errore strutturale}, dovuto all'annidamento di una classe all'interno di un'altra.  
+Come definito nella struttura dell'ontologia descritta nella sezione~\ref{ontology_structure}, ogni elemento \mintinline{xml}{<owl:Class>} deve essere indipendente, ovvero non può contenere altre definizioni di classe al suo interno.
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" 
+  xml:base="http://www.persone/">
+  <owl:Class rdf:about="http://www.persone#Individuo">
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+    <owl:Class rdf:about="http://www.persone#Individuo">
+      <rdfs:label xml:lang="it">Ind</rdfs:label>
+      <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+    </owl:Class>
+  </owl:Class>
+</rdf:RDF>
+\end{minted}
+
+Il file è \textbf{formalmente ben formato e non presenta errori di sintassi} XML, tuttavia non è strutturalmente valido secondo la struttura dell'ontologia.  
+L'errore consiste nell'annidamento improprio di una definizione di classe all'interno di un'altra, comportamento che non è ammesso nella grammatica modellata tramite il sistema di tipi CDuce.
+
+Durante la fase di verifica, l'interfaccia grafica rileva questo errore e lo segnala chiaramente all'utente.  
+Nella figura~\ref{fig:visualizzazione-errore-strutturale} possiamo osservare la schermata in cui viene evidenziato il problema.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/singleClass1.png}
+    \caption{Visualizzazione dell'errore strutturale: classe annidata non consentita}
+    \label{fig:visualizzazione-errore-strutturale}
+\end{figure}
+
+Se l’utente seleziona l’errore e clicca sul pulsante \texttt{Fix}, viene aperto un \textbf{popup} che consente di modificare manualmente il frammento XML errato.  
+La figura~\ref{fig:popup_correction1} mostra l'interfaccia di modifica che consente di correggere l'errore strutturale direttamente dal sistema.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/singleClass2.png}
+    \caption{Popup di modifica per la correzione dell'errore strutturale}
+    \label{fig:popup_correction1}
+\end{figure}
+
+\subsection{Errore: classi annidate multiple}
+
+In questo esempio vediamo un'ontologia con un \textbf{errore strutturale} che coinvolge la definizione di classi annidate multiple.  
+Come già descritto nella sezione~\ref{ontology_structure}, la struttura dell'ontologia non consente di annidare classi multiple all'interno di una singola classe.  
+Nel caso sottostante, la classe \mintinline{xml}{Individuo} è stata definita più volte al suo interno, il che è strutturalmente errato e non conforme alla struttura prevista.
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" 
+  xml:base="http://www.persone/">
+  <owl:Class rdf:about="http://www.persone#Individuo">
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <owl:Class rdf:about="http://www.persone#Individuo">
+      <rdfs:label xml:lang="it">Ind</rdfs:label>
+      <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+    </owl:Class>
+    <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+    <owl:Class rdf:about="http://www.persone#Individuo">
+      <rdfs:label xml:lang="it">Ind</rdfs:label>
+      <skos:scopeNote xml:lang="it">Class</skos:scopeNote>
+    </owl:Class>
+  </owl:Class>
+</rdf:RDF>
+\end{minted}
+
+Questo tipo di errore si verifica quando una classe è dichiarata ripetutamente al suo interno, il che viola la struttura dell'ontologia. La definizione di \mintinline{xml}{Individuo} deve essere univoca per evitare conflitti logici e strutturali.
+
+Nell'interfaccia grafica, questo errore viene prontamente segnalato durante la fase di caricamento dell'ontologia. La figura~\ref{fig:popup_correction2} mostra come viene visualizzato il messaggio di errore e la possibilità di correggerlo attraverso l'uso del pulsante di correzione.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/multipleClass1.png}
+    \caption{Popup di modifica per la correzione dell'errore strutturale delle classi annidate}
+    \label{fig:popup_correction2}
+\end{figure}
+
+
+\subsection{Struttura senza errori: ontologia più complessa}
+
+In questo esempio vediamo una struttura di ontologia più complessa che non presenta errori sintattici o strutturali. La struttura comprende definizioni di classi con relazioni di sottoclasse, equivalenza tra classi e note di ambito. La seguente ontologia descrive una classe \mintinline{xml}{Individuo} che è sottoclasse di \mintinline{xml}{Subclass}, con un esempio di classe equivalente (\mintinline{xml}{EqClassExample}).
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+  xmlns:owl="http://www.w3.org/2002/07/owl#"
+  xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+  xmlns:skos="http://www.w3.org/2004/02/skos/core#" xml:base="http://www.persone/">
+  
+  <!-- Define the class "Individuo" -->
+  <owl:Class rdf:about="http://www.persone#Individuo">
+    <!-- Label and Scope Note for the class -->
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <skos:scopeNote xml:lang="it">Class representing an individual</skos:scopeNote>
+
+    <!-- Define the superclass (SubClass) relationship -->
+    <rdfs:subClassOf rdf:resource="http://www.persone#Subclass"/>
+  </owl:Class>
+
+  <!-- Define the superclass (Subclass) -->
+  <owl:Class rdf:about="http://www.persone#Subclass">
+    <!-- Label and Scope Note for the class -->
+    <rdfs:label xml:lang="it">Ind</rdfs:label>
+    <skos:scopeNote xml:lang="it">Subclass of Individuo</skos:scopeNote>
+  </owl:Class>
+
+  <!-- Example of equivalent class relationship (EqClass) -->
+  <owl:Class rdf:about="http://www.persone#EqClassExample">
+    <owl:equivalentClass rdf:resource="http://www.persone#Individuo"/>
+  </owl:Class>
+
+</rdf:RDF>
+\end{minted}
+
+In questa ontologia, possiamo osservare che le relazioni tra le classi sono ben definite:
+
+\begin{itemize}
+    \item La classe \mintinline{xml}{Individuo} è specificata come sottoclasse di \mintinline{xml}{Subclass} tramite il tag \mintinline{xml}{rdfs:subClassOf}.
+    \item Viene definita una classe equivalente, \mintinline{xml}{EqClassExample}, che risulta semanticamente equivalente a \mintinline{xml}{Individuo}.
+\end{itemize}
+
+Questa struttura, corretta sia sintatticamente che strutturalmente, viene gestita senza errori dall'interfaccia.
+
+Nella finestra di visualizzazione dell’applicazione, non vengono evidenziati errori. La figura~\ref{fig:popup-correzione-errore} mostra come l’ontologia venga caricata correttamente, senza la necessità di correzioni manuali.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/complexOntology.png}
+    \caption{Visualizzazione dell'ontologia senza errori}
+    \label{fig:popup-correzione-errore}
+\end{figure}

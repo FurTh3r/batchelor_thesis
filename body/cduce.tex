@@ -1,0 +1,158 @@
+\chapter[Introduzione al Linguaggio CDuce]{Introduzione al Linguaggio CDuce}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{CDuce: un linguaggio per la manipolazione di XML}
+
+\textbf{CDuce} \cite{cduce} è un linguaggio di programmazione funzionale progettato per la manipolazione di dati strutturati, con un focus particolare sui documenti \textbf{XML} e sulle strutture gerarchiche di dati. Si distingue per il suo forte sistema di tipi, che combina tipizzazione strutturale e subtyping, permettendo un controllo rigoroso sulla validità dei dati elaborati.
+
+Il linguaggio è nato con l'obiettivo di fornire un ambiente espressivo e sicuro per lavorare con documenti XML, superando le limitazioni dei linguaggi tradizionali che gestiscono XML tramite librerie esterne. Grazie al suo sistema di tipi avanzato, CDuce consente di descrivere con precisione la struttura dei dati e di applicare trasformazioni in modo sicuro ed efficiente.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Ruolo di CDuce nelle tecnologie semantiche}
+
+L'uso di XML non si è limitato alla semplice rappresentazione di dati, ma ha avuto un ruolo chiave nello sviluppo dei primi modelli di intelligenza artificiale basati su ontologie. Tecnologie come \textbf{RDF} e \textbf{OWL} hanno sfruttato XML come formato di rappresentazione per descrivere conoscenza strutturata e relazioni semantiche tra concetti.
+
+In questo contesto, CDuce offre un approccio più rigoroso e tipizzato rispetto ai linguaggi tradizionali per la manipolazione di questi dati, rendendolo particolarmente adatto alla validazione e trasformazione di strutture RDF e OWL.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Funzionalità principali di CDuce}
+
+CDuce è un linguaggio funzionale progettato specificamente per la manipolazione di dati semi-strutturati, in particolare XML. È costruito sulla base di \textbf{OCaml}, da cui eredita molte caratteristiche sintattiche e concettuali, ma introduce estensioni semantiche mirate alla gestione avanzata di tipi, pattern matching su strutture XML e trasformazioni di documenti. In questa sezione vengono analizzati alcuni degli \textbf{aspetti distintivi} del linguaggio.
+
+\subsection{Funzioni}
+
+Le funzioni in CDuce sono dichiarate utilizzando la parola chiave \mintinline{ocaml}{fun}, seguita dal nome della funzione, dai suoi parametri tipati e dal corpo della funzione. Il linguaggio supporta vari stili di definizione, incluse funzioni semplici, con parametri multipli e curried.
+
+\begin{minted}{ocaml}
+fun add (x: Int, y: Int) : Int = x + y
+\end{minted}
+
+CDuce supporta anche le \textbf{funzioni di ordine superiore}, cioè funzioni che accettano altre funzioni come parametri o che restituiscono funzioni come risultato. Questo consente una programmazione modulare, astratta e riutilizzabile, caratteristica centrale dei linguaggi funzionali.
+
+Ad esempio, la seguente funzione accetta una funzione \mintinline{ocaml}{f} e una lista di interi, applicando \mintinline{ocaml}{f} a ogni elemento:
+
+\begin{minted}{ocaml}
+fun map (f: Int -> Int, l: [Int*]) : [Int*] =
+  match l with
+  | []      -> []
+  | [x::xs] -> [f x] @ (map f xs)
+\end{minted}
+
+Questo stile consente la scrittura di codice compatto ed espressivo, particolarmente adatto alla trasformazione di strutture dati semi-strutturate come XML.
+
+\subsection{Pattern matching}
+CDuce consente di eseguire confronti tra espressioni e pattern, permettendo di estrarre informazioni da strutture complesse. Sintassi di base:
+\begin{minted}{ocaml}
+match e with
+    | p1 -> e1
+    | p2 -> e2
+    | ...
+\end{minted}
+CDuce supporta anche variabili di cattura nei pattern per estrarre dati dinamici da liste e record.
+
+\subsection{Liste}
+Le liste in CDuce sono sequenze di elementi trattate come sequenze di coppie. Una lista come \mintinline{ocaml}{[1 2 3]} equivale alla struttura:
+\begin{minted}{ocaml}
+(1, (2, (3, `nil)))
+\end{minted}
+Il pattern matching viene usato per destrutturare liste:
+\begin{minted}{ocaml}
+match list with
+    | (head, tail) -> (* Operazioni *)
+    | [] -> (* Lista vuota *)
+\end{minted}
+
+\subsection{Gestione delle eccezioni}
+CDuce supporta il meccanismo di gestione delle eccezioni con \mintinline{ocaml}{try...with}:
+\label{match}
+\begin{minted}{ocaml} 
+try
+    (* codice *)
+with
+    | e1 -> (* gestione e1 *)
+    | e2 -> (* gestione e2 *)
+\end{minted}
+
+\subsection{Gestione XML}
+
+CDuce fornisce funzionalità native per il caricamento, la trasformazione e la stampa di documenti XML. Ad esempio, un documento XML può essere caricato e stampato direttamente nel linguaggio come segue:
+
+\begin{minted}{ocaml}
+let xml_data = load_xml "<root><child>value</child></root>"
+print_xml xml_data
+\end{minted}
+
+Una caratteristica distintiva di CDuce è l’uso del \textbf{pattern matching} su strutture XML, che consente di trasformare e manipolare facilmente i dati. A questo scopo si utilizzano due costrutti fondamentali: \mintinline{ocaml}{transform} e \mintinline{ocaml}{map}.
+
+\paragraph{Il costrutto \textit{map}:}
+Simile al \mintinline{ocaml}{match}(\ref{match}) utilizzato per le liste, \mintinline{ocaml}{map} è usato per eseguire il pattern matching su ogni elemento di una sequenza. Produce una sequenza in output della stessa lunghezza dell'input, dove ogni elemento è trasformato secondo il ramo di matching:
+
+\begin{minted}{ocaml}
+map seq with
+| p1 -> e1
+| ...
+| pn -> en
+\end{minted}
+
+Ogni \mintinline{ocaml}{ei} restituisce un singolo valore, e la sequenza risultante mantiene la lunghezza originale.
+
+\paragraph{Il costrutto \textit{transform}:}
+A differenza di \mintinline{ocaml}{map}, \mintinline{ocaml}{transform} permette a ciascun ramo di restituire una sequenza (anche vuota), consentendo quindi modifiche strutturali più profonde, come filtraggio, espansione o ristrutturazione della sequenza:
+
+\begin{minted}{ocaml}
+transform seq with
+| p1 -> e1
+| ...
+| pn -> en
+\end{minted}
+
+Il costrutto ha un comportamento implicito: se nessun pattern combacia, l'elemento viene scartato (\mintinline{ocaml}{_ -> []} è implicito).
+
+\paragraph{Relazione tra \textit{map} e \textit{transform}:}
+È possibile simulare \mintinline{ocaml}{map} utilizzando\\ \mintinline{ocaml}{transform}, racchiudendo ogni espressione \mintinline{ocaml}{ei} tra parentesi quadre: \mintinline{ocaml}{[ ei ]}. Viceversa, \mintinline{ocaml}{transform} può essere simulato da \mintinline{ocaml}{map} seguito da \mintinline{ocaml}{flatten}, per concatenare le sequenze restituite da ogni ramo.
+
+Questi costrutti rendono CDuce estremamente potente nella manipolazione di dati semi-strutturati, come quelli XML, fornendo un controllo preciso sia sulla struttura che sui contenuti.
+
+
+\subsection{Lettura e scrittura di file}
+
+CDuce mette a disposizione funzioni per la gestione dei file, sia in lettura che in scrittura. Ad esempio, è possibile caricare il contenuto di un file e salvarlo in un altro file in questo modo:
+
+\begin{minted}{ocaml}
+let content = load_file "example.txt"
+dump_to_file "output.txt" content
+\end{minted}
+
+Per quanto riguarda i dati in formato XML, CDuce offre strumenti dedicati per garantire la corretta codifica in UTF-8. In particolare, si possono utilizzare le funzioni \mintinline{ocaml}{print_xml_utf8} e \mintinline{ocaml}{dump_to_file_utf8}:
+
+\begin{minted}{ocaml}
+let xml_data = load_xml "<root><child>value</child></root>"
+
+(* Scrittura dell'XML su file con codifica UTF-8: *)
+dump_to_file_utf8 ".../path/..." (print_xml_utf8 xml_data)
+\end{minted}
+
+In questo esempio, il contenuto XML viene prima convertito in una stringa codificata in UTF-8 mediante \mintinline{ocaml}{print_xml_utf8}, e successivamente scritto su file con\\ \mintinline{ocaml}{dump_to_file_utf8}. In alternativa, è possibile utilizzare direttamente \mintinline{ocaml}{dump_to_file} se non è necessaria una conversione esplicita alla codifica UTF-8.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Compatibilità con altri linguaggi e tecnologie}
+
+CDuce si distingue per la sua capacità di integrarsi efficacemente con altri linguaggi di programmazione e tecnologie, risultando particolarmente adatto in contesti in cui l'elaborazione di dati esterni e l'interoperabilità sono requisiti fondamentali.
+
+\subsection{Integrazione con XML e RDF}
+Grazie al supporto nativo per XML e RDF, CDuce è ideale per applicazioni che richiedono la gestione di dati strutturati e semantici. Le sue funzionalità consentono, ad esempio, di manipolare documenti RDF e verificarne la conformità rispetto a specifiche ontologie, rendendolo uno strumento efficace in ambito semantico e nel trattamento di metadati.
+
+\subsection{Interazione con database e altri linguaggi}
+
+CDuce può interagire con sistemi di database, sia relazionali (SQL) sia non relazionali (NoSQL), utilizzando XML o JSON come formati di interscambio.  
+L'integrazione con altri linguaggi, come Java, è possibile tramite comandi shell o chiamate ad API, garantendo al contempo un elevato livello di sicurezza grazie alla forte tipizzazione del linguaggio.
+
+Inoltre, essendo CDuce basato su OCaml, è naturalmente predisposto per essere utilizzato insieme a quest'ultimo. Questa caratteristica apre interessanti prospettive di estensione e integrazione, alcune delle quali verranno esplorate nella sezione dedicata ai lavori futuri.

@@ -1,0 +1,455 @@
+\chapter[Modello di Correzione Strutturale per Ontologie]{Modello di Correzione Strutturale per Ontologie} \label{cap:cduce_code}
+
+In questo capitolo affronteremo il tema della \textbf{verifica e trasformazione} di ontologie affette da errori strutturali, con l'obiettivo di renderle conformi a uno schema predefinito (che include sia i namespace che la struttura dell'ontologia stessa). Nelle sezioni seguenti verranno illustrate e commentate le principali porzioni di codice sviluppate per questo progetto.
+Il codice completo è disponibile in formato integrale nella \textbf{repository GitHub ufficiale}\cite{ontology_tool_repo}.
+
+\section{Caricamento sicuro di file XML}
+La funzione \mintinline{ocaml}{load_xml} base di CDuce è utilizzata per caricare un file XML, ma presenta una limitazione significativa: se il file XML è malformato o non segue la struttura attesa, essa lancia un'eccezione che può interrompere l'esecuzione del programma. Questo comportamento può essere problematico in contesti in cui il caricamento sicuro dei dati è cruciale, e dove è necessario prevenire l'interruzione del flusso di lavoro a causa di errori di sintassi o formattazione nel file XML.
+
+Per ovviare a questa problematica, è stata implementata la funzione\\ \mintinline{ocaml}{safe_load_xml}, che gestisce il caricamento del file XML in modo sicuro e controllato, includendo un'appropriata gestione degli errori. L'obiettivo di questa funzione è caricare il contenuto di un file XML e, in caso di errore (ad esempio, problemi di sintassi), fornire un fallback sicuro senza interrompere l'esecuzione del programma. La funzione è definita come segue:
+
+\begin{minted}[breaklines=true]{ocaml}
+(* Function to safely load an XML file with error handling. 
+  If the XML file cannot be loaded (due to errors such as syntax issues), an empty RDF element is returned. *)
+let fun safe_load_xml (path : Latin1) : AnyXml =
+  try 
+    let ret_val = load_xml path in                (* Try to load the XML file *)
+    print "XML File loaded successfully\n";       (* Print success message *)
+    ret_val                                       (* Return the loaded XML *)
+  with (* Handle the exception in case of an error, printing an error message and returning an empty RDF element. *)
+    _ -> 
+      print "Error loading XML, Syntax Error\n";  (* Print error message *)
+      <rdf:RDF xml:base="Default"> [];;           (* Return an empty RDF element as a fallback *)
+\end{minted}
+
+La funzione \mintinline{ocaml}{safe_load_xml} accetta come parametro il percorso del file XML (di tipo \mintinline{ocaml}{Latin1}) e restituisce un elemento di tipo \mintinline{ocaml}{AnyXml}, che rappresenta la struttura XML caricata.
+
+Il corpo della funzione è composto da una sezione \mintinline{ocaml}{try} che tenta di caricare il file XML utilizzando la funzione \mintinline{ocaml}{load_xml}. Se il caricamento ha successo, viene stampato il messaggio \mintinline{bash}{"XML File loaded successfully"} e il valore caricato viene restituito. Se, invece, si verifica un errore (ad esempio un \textbf{errore di sintassi} nel file XML), la funzione passa alla sezione \mintinline{ocaml}{with} che gestisce l'eccezione. In questo caso, viene stampato un messaggio di errore \mintinline{bash}{"Error loading XML, Syntax Error"} e la funzione restituisce un elemento RDF vuoto (\mintinline{ocaml}{<rdf:RDF xml:base="Default"> []}) come fallback, evitando che il programma termini in modo imprevisto a causa di un errore nel file XML.
+
+Questa gestione sicura degli errori consente di prevenire l'interruzione dell'esecuzione del programma anche in presenza di file XML malformati o contenenti errori di sintassi, permettendo al sistema di proseguire il suo funzionamento, eventualmente con dati incompleti o corretti in modo da non compromettere l'elaborazione futura.
+
+
+\section{Validazione di strutture ontologiche} \label{cap:Ontology_cduce}
+
+\subsection{Primo approccio alla verifica di file XML}
+
+In questa sezione, torniamo a utilizzare la funzione base di CDuce\\ \mintinline{ocaml}{load_xml "PATH_TO_FILE"} per caricare un file XML dalla posizione specificata nel percorso \mintinline{bash}{"PATH_TO_FILE"}. Questa funzione restituisce un valore che rappresenta i dati letti dal file XML. Tuttavia, il semplice caricamento non è sufficiente a garantire che i dati siano strutturati correttamente secondo le aspettative del programma.
+
+Per eseguire un caricamento sicuro dei dati in CDuce, è possibile utilizzare l'operatore \mintinline{ocaml}{:?}, che consente di verificare che i dati caricati siano conformi a un tipo specificato. La sintassi di questo operatore è la seguente: 
+\begin{minted}{ocaml} 
+data :? DataType 
+\end{minted}
+
+Nel nostro caso, l'operatore viene utilizzato come segue: 
+\begin{minted}{ocaml} 
+let ontology :? Ontology = load_xml "PATH_TO_FILE";; 
+\end{minted}
+
+Se il file XML rispetta la struttura definita dal tipo \mintinline{ocaml}{Ontology}, la variabile \mintinline{ocaml}{ontology} verrà correttamente inizializzata con i dati letti dal file. Al contrario, se il file non segue la struttura attesa o contiene dati non validi, il controllo fallirà e verrà \textbf{sollevata un'eccezione}. In questo modo, si impedisce l'elaborazione di dati non conformi, garantendo l'integrità e la sicurezza delle operazioni successive.
+
+\subsection{Un approccio migliorato per il caricamento di file XML}
+
+La funzione \mintinline{ocaml}{validate_elements} è un esempio di come sia possibile eseguire un controllo sulla struttura di un dato XML, verificando se corrisponde al tipo \mintinline{ocaml}{Ontology}. La funzione sfrutta il potente strumento del pattern matching di CDuce per confrontare l'input con un tipo specifico.\\
+La funzione è definita come segue:
+
+\begin{minted}[breaklines=true]{ocaml} 
+(* Function to validate if an XML structure conforms to the ontology definition (Dynamic check)*)
+let fun validate_elements (input : AnyXml) : Bool = 
+  match input with
+    | _ & Ontology -> `true  (* If the input matches the Ontology type, return true *)
+    | _ -> `false;;          (* Otherwise, return false *)
+\end{minted}
+
+La funzione \mintinline{ocaml}{validate_elements} accetta un parametro di tipo \mintinline{ocaml}{AnyXml}, che rappresenta un file XML arbitrario, e restituisce un valore di tipo \mintinline{ocaml}{Bool}, che indica se il file XML corrisponde o meno al tipo \mintinline{ocaml}{Ontology}.
+
+Inoltre, sfrutta il pattern matching, un costrutto fondamentale in CDuce, per confrontare l'input con il tipo \mintinline{ocaml}{Ontology}. Nella prima riga del pattern matching, l'operatore \mintinline{ocaml}{&_} confronta l'input con il tipo specificato, \mintinline{ocaml}{Ontology}, restituendo \mintinline{ocaml}{true} se c'è una corrispondenza. Se l'input non corrisponde al tipo atteso, la funzione passa al secondo ramo del pattern matching e restituisce \mintinline{ocaml}{false}, indicando che l'input non è conforme al tipo \mintinline{ocaml}{Ontology}.
+
+Questo metodo di verifica consente di ottenere un valore booleano che indica la correttezza o meno di un'ontologia. In questo modo, possiamo caricare comunque il file XML e, successivamente, stampare a video un messaggio che ci informi sulla validità dell'ontologia. Un esempio di utilizzo potrebbe essere il seguente:
+\begin{minted}[breaklines=true]{ocaml} 
+(* Load the XML file with error handling. *)
+let xml_file = safe_load_xml "PATH_TO_FILE";;
+
+(* Validate the loaded XML file against the Ontology type. *)
+if validate_elements xml_file then
+  print "Valid Ontology Structure\n"      (* Print if the XML file is a valid ontology *)
+else
+  print "Invalid Ontology Structure\n";;  (* Print if the XML file is not a valid ontology *)
+\end{minted}
+
+In questo esempio, prima carichiamo il file XML utilizzando la funzione\\ \mintinline{ocaml}{safe_load_xml}, che si occupa di gestire eventuali errori nel caricamento. Successivamente, utilizziamo la funzione \mintinline{ocaml}{validate_elements} per verificare che il file XML caricato corrisponda alla struttura dell'ontologia. Se il file è valido, viene stampato il messaggio \mintinline{bash}{"Valid Ontology Structure"}, altrimenti viene stampato \mintinline{bash}{"Invalid Ontology Structure"}. Questo approccio ci permette di gestire l'intero processo in modo \textbf{sicuro ed efficiente}.
+
+\subsection{Caricamento della struttura \textit{Ontology} da file: limiti di CDuce e alternativa Java}
+
+Uno degli aspetti più rilevanti del paradigma funzionale (e in particolare di un linguaggio come CDuce) è la sua forte staticità. La possibilità di definire in modo rigoroso le strutture dati e di verificarle staticamente rappresenta un grande vantaggio in termini di affidabilità, coerenza strutturale e dimostrabilità formale del comportamento del programma. In questo contesto, la struttura \mintinline{ocaml}{Ontology} (\hyperref[cap:Ontology_cduce]{\textbf{Capitolo 5.2}}) è stata pensata come entità statica, definita a priori e verificabile già in fase di compilazione.
+
+Tuttavia, nell’ambito del progetto si è sentita l’esigenza di introdurre un maggiore grado di flessibilità, rendendo possibile la modifica della struttura \mintinline{ocaml}{Ontology} senza dover intervenire direttamente su CDuce. In altre parole, si desiderava caricare dinamicamente tale struttura da un file XML esterno, per facilitare l'adattamento a differenti domini o basi di conoscenza. In questo specifico scenario, la rigidità che rappresenta il punto di forza del linguaggio funzionale si è rivelata un limite da aggirare.
+
+Infatti, CDuce non prevede meccanismi nativi per la deserializzazione dinamica di strutture complesse definite dall’utente. Non è dunque possibile leggere un file XML a runtime e trasformarlo automaticamente in un’istanza della struttura \mintinline{ocaml}{Ontology}, mantenendo al contempo la coerenza tipica del sistema statico.
+
+Per superare questo vincolo mantenendo CDuce come motore principale per la logica semantica, si è scelto di affiancare al sistema un modulo ausiliario in Java, come descritto nel \hyperref[cap:java_system]{\textbf{Capitolo 6}}. Questo componente Java si occupa di elaborare una versione parametrica del programma CDuce, sostituendo opportuni placeholder con la struttura \mintinline{ocaml}{Ontology} caricata da file. In tal modo, è possibile ottenere un comportamento dinamico pur mantenendo i benefici del controllo statico durante l'esecuzione di CDuce.
+
+Questa strategia ibrida ha permesso di coniugare la flessibilità dell'approccio dinamico con la robustezza del paradigma funzionale, valorizzando entrambi i mondi a seconda delle esigenze progettuali.
+
+\section{Trasformazione di strutture ontologiche}
+La \textbf{trasformazione di strutture ontologiche} è un passo fondamentale nel processo di gestione e manipolazione dei dati in un formato strutturato, come RDF. In questo capitolo vengono esplorate le funzioni utilizzate per filtrare e trasformare le classi e gli attributi di un'ontologia. L'obiettivo è quello di mantenere solo gli \textbf{elementi validi e compatibili}, rimuovendo gli elementi non necessari o errati, al fine di ottenere una rappresentazione corretta e ottimizzata dell'ontologia.
+
+Le operazioni di filtraggio vengono realizzate in più fasi:
+
+\begin{itemize}
+\item \textbf{Filtraggio degli attributi validi} per ogni classe.
+\item \textbf{Filtraggio delle classi}, mantenendo solo quelle che contengono almeno un attributo valido.
+\item \textbf{Trasformazione dell'ontologia}, mantenendo esclusivamente gli elementi validi e compatibili con la struttura RDF.
+\end{itemize}
+
+Di seguito vengono illustrate le principali funzioni utilizzate per eseguire queste operazioni.
+
+\subsection{Filtraggio degli attributi validi}
+La prima funzione si occupa di \textbf{filtrare gli attributi} di una classe, mantenendo solo quelli che sono validi secondo un insieme di regole predeterminate. Gli attributi validi includono \mintinline{ocaml}{SubClass}, \mintinline{ocaml}{EqClass}, \mintinline{ocaml}{Label}, e \mintinline{ocaml}{Note}, mentre gli altri vengono rimossi.
+La funzione è riportata qui di seguito:
+
+\begin{minted}[breaklines=true]{ocaml} 
+(* Function to filter valid attributes of a class *)
+let fun filter_valid_attributes (atts : [ AnyXml* ]) : [ AnyXml* ] =
+  match atts with
+    | [] -> []                                  (* Return empty list if there are no attributes *)
+    | (s & SubClass, rest) -> [s] @ filter_valid_attributes rest  (* Add SubClass to the filtered list *)
+    | (s & EqClass, rest)  -> [s] @ filter_valid_attributes rest  (* Add EqClass to the filtered list *)
+    | (s & Label, rest)    -> [s] @ filter_valid_attributes rest  (* Add Label to the filtered list *)
+    | (s & Note, rest)     -> [s] @ filter_valid_attributes rest  (* Add Note to the filtered list *)
+    | (_ , rest)           -> (
+        print_utf8 ("Removing non-valid element\n");
+        filter_valid_attributes rest     (* Discard invalid attributes *)
+      );;  
+\end{minted}
+
+Questa funzione percorre \textbf{ricorsivamente} una lista di attributi e restituisce un nuovo elenco contenente solo quelli appartenenti a categorie considerate valide. Gli attributi che non soddisfano questo criterio vengono scartati. Ogni volta che un attributo non valido viene rilevato, viene registrato un messaggio di log, dopodiché l'elaborazione prosegue senza interruzioni sugli elementi rimanenti. L'implementazione si basa fortemente sull'uso della ricorsione e del pattern matching, che consentono una gestione elegante ed espressiva della struttura della lista.
+
+\subsection{Filtraggio delle classi valide}
+
+La seconda funzione ha l'obiettivo di \textbf{filtrare le classi} presenti nella struttura RDF dell'ontologia, mantenendo solo quelle considerate strutturalmente rilevanti. In particolare, una classe viene conservata nel risultato solo se soddisfa due condizioni:
+\begin{itemize}
+  \item Deve essere un elemento \mintinline{ocaml}{<owl:Class>} valido.
+  \item Deve contenere almeno un attributo che rientri tra quelli considerati validi.
+\end{itemize}
+
+Tutte le classi che non rispettano questi criteri vengono scartate. La funzione è implementata \textbf{ricorsivamente}, sfruttando il pattern matching per analizzare la lista di classi e applicare i filtri necessari. Di seguito è riportata l'implementazione:
+
+\begin{minted}[breaklines=true]{ocaml} 
+(* Function to filter only valid classes with at least one valid attribute *)
+let fun filter_valid_classes (classes : [ AnyXml* ]) : [ AnyXml* ] =
+  match classes with
+    | [] -> [] (* Check for empty structures *)
+    | (<owl:Class rdf:about=cls> (att & [ AnyXml* ]), rest) -> (* Ensure the returned type is compatible with [ AnyXml* ] *)
+        let valid_attributes = filter_valid_attributes att in
+        if not (valid_attributes = []) then (* If there are no attributes, the structure is empty *)
+          [<owl:Class rdf:about=cls> valid_attributes] @ filter_valid_classes rest
+        else
+          (
+            print_utf8 ("Removing class (no attributes): " @ (string_of cls) @ "\n");
+            filter_valid_classes rest  (* Remove class if no valid attributes are found *)
+          )
+    | (_, rest) -> 
+          (
+            print "Removing non-owl:Class element\n";
+            filter_valid_classes rest  (* Remove non-owl:Class elements *)
+          );;
+\end{minted}
+
+Questa funzione attraversa l'elenco delle classi e seleziona solo quelle che possiedono almeno un attributo valido, verificandolo tramite la funzione\\ \mintinline{ocaml}{filter_valid_attributes}. Se una classe non contiene attributi rilevanti o non è un elemento \mintinline{ocaml}{owl:Class}, viene registrato un messaggio di log e poi scartata, continuando con l’elaborazione delle rimanenti.
+
+\subsection{Trasformazione dell'ontologia}
+
+La funzione finale rappresenta il cuore del processo di \textbf{trasformazione dell'ontologia}, e ha il compito di restituire una struttura RDF semplificata, composta esclusivamente da elementi ritenuti compatibili e strutturalmente rilevanti. Essa integra i filtri definiti nelle funzioni precedenti e agisce sull'intera struttura RDF fornita in input.
+
+\begin{minted}[breaklines=true]{ocaml} 
+(* Function to transform the ontology, keeping only compatible and valid elements *)
+let fun transform_compatible_elements (ontology : AnyXml) : AnyXml =
+  match ontology with
+    | <rdf:RDF xml:base=uri> (classes & [ AnyXml* ]) -> 
+        print "Processing RDF structure...\n";  (* Debugging output for compatible input *)
+        let transformed_classes = filter_valid_classes classes in 
+        (* Transforming the Ontology *)
+          <rdf:RDF xml:base=uri> transformed_classes (* Return the transformed RDF structure *)
+    | _ -> 
+        print "Non-compatible RDF structure\n";  (* Debugging output for non-compatible input *)
+        <rdf:RDF xml:base="Default"> [];;  (* Return an empty RDF structure if input is invalid *)
+\end{minted}
+
+La funzione \mintinline{ocaml}{transform_compatible_elements} esamina inizialmente la struttura RDF ricevuta. Se l’elemento radice corrisponde a un nodo \mintinline{ocaml}{<rdf:RDF>} con attributo \mintinline{ocaml}{xml:base}, allora il contenuto viene elaborato mediante la funzione\\ \mintinline{ocaml}{filter_valid_classes}, ottenendo un insieme ristretto e coerente di classi con attributi validi.
+
+In caso contrario, ovvero se l'ontologia non rispetta la struttura prevista, viene restituito un RDF vuoto con un valore di default per l’attributo \mintinline{ocaml}{xml:base}. Anche in questo caso viene prodotto un messaggio di log per supportare il debug.
+
+Questa funzione rappresenta il punto di ingresso per l’elaborazione automatica di ontologie RDF, garantendo che solo gli elementi strutturalmente e strutturalmente compatibili vengano mantenuti nel risultato finale.
+
+\subsection{Funzione di validazione e trasformazione dell'ontologia}
+La funzione \mintinline{ocaml}{verify_and_transform_ontology} si occupa di verificare la validità dell'ontologia e, nel caso in cui l'ontologia non sia valida, tenta di trasformarla in un formato compatibile. Vediamo come è strutturata la funzione:
+
+\begin{minted}[breaklines=true]{ocaml} 
+(* Function to validate and transform the ontology if needed. Note: If transforming fails it returns the input Xml *)
+let fun verify_and_transform_ontology (input : AnyXml) : AnyXml =
+    if (validate_elements input) then
+      (
+        print "Valid Ontology\n"; 
+        input (* If ontology is valid, return it *)
+      )  
+    else
+      (
+        print "Invalid Ontology, transforming...\n"; 
+        let transformed = transform_compatible_elements input in
+          if (validate_elements transformed) then 
+            (
+              print "Ontology valid after transforming: True\n"; 
+              transformed (* If valid after transforming, return *)
+            )
+          else 
+            (
+              print "Ontology valid after transforming: False\n"; 
+              input (* If still invalid, return the original input *)
+            )  
+      );;
+\end{minted}
+
+La funzione prende come parametro \mintinline{ocaml}{input}, che rappresenta l'ontologia in formato XML. Ecco una spiegazione passo a passo del suo funzionamento:
+
+\begin{itemize}
+  \item \textbf{Verifica di validità iniziale}: La funzione inizia verificando se l'ontologia passata come input è valida utilizzando la funzione \mintinline{ocaml}{validate_elements}. Se l'ontologia è valida, viene restituita così com'è e viene stampato il messaggio \mintinline{bash}{"Valid Ontology"}.
+  
+  \item \textbf{Trasformazione dell'ontologia}: Se l'ontologia non è valida, la funzione tenta di trasformarla in un formato compatibile utilizzando la funzione\\ \mintinline{ocaml}{transform_compatible_elements}. Dopo aver tentato la trasformazione, verifica nuovamente la validità dell'ontologia trasformata.
+  
+  \item \textbf{Validità post-trasformazione}: Se l'ontologia trasformata risulta valida, la funzione restituisce l'ontologia trasformata e stampa il messaggio:\\ \mintinline{bash}{"Ontology valid after transforming: True"}.
+  
+  \item \textbf{Caso di fallimento della trasformazione}: Se l'ontologia trasformata non è valida, la funzione restituisce l'ontologia originale e stampa il messaggio:\\ \mintinline{bash}{"Ontology valid after transforming: False"}.
+\end{itemize}
+
+In sintesi, la funzione cerca prima di validare l'ontologia, e se non è valida, tenta di trasformarla. Se la trasformazione è efficace, restituisce l'ontologia trasformata; in caso contrario, restituisce l'ontologia originale.
+
+\subsection{Esempio di utilizzo}
+
+Partiamo dalla considerazione che, nel contesto della trasformazione dell'ontologia, il codice sviluppato si occupa esclusivamente di operazioni di \textbf{rimozione di elementi non validi o di struttura errata}. La rimozione riguarda principalmente elementi duplicati o malformati, come nel caso delle classi annidate erroneamente, e attribuzioni che non sono valide o non necessarie.
+
+\paragraph{Namespace e Struttura} Per prima cosa, è necessario definire i namespace e la struttura dell'ontologia, che vengono utilizzati per identificare e organizzare correttamente i vari elementi RDF, OWL e RDFS. I namespace associati a ciascun prefisso vengono dichiarati come segue:
+
+\begin{minted}[breaklines=true]{ocaml}
+(* Declaration of Namespace: Unique identifiers that associate a prefix to a URI *)
+namespace skos = "http://www.w3.org/2004/02/skos/core#";;
+namespace owl = "http://www.w3.org/2002/07/owl#";;
+namespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";;
+namespace www = "http://www.persone#";;
+namespace xml = "http://www.w3.org/XML/1998/namespace";;
+namespace xsd = "http://www.w3.org/2001/XMLSchema#";;
+namespace rdfs = "http://www.w3.org/2000/01/rdf-schema#";;
+\end{minted}
+
+Questa definizione è fondamentale per strutturare l'ontologia in modo che sia conforme agli standard RDF e OWL.
+
+La struttura dell'ontologia, tipizzata nel linguaggio CDuce, viene definita come segue:
+\begin{minted}[breaklines=true]{ocaml}
+(* Define the ontology structure using CDuce's type system. *)
+type Ontology = <rdf:RDF xml:base=String> [ Class* ] 
+
+type Class = <owl:Class rdf:about=String> [ ClassAtt* ]
+type ClassAtt = SubClass | EqClass | Label | Note
+type SubClass = <rdfs:subClassOf rdf:resource=String> []
+type EqClass  = <owl:equivalentClass> [ EqAttr ] 
+              | <owl:equivalentClass rdf:resource=String> []
+type EqAttr   = <owl:Restriction> [ AnyXml* ]
+type Label    = <rdfs:label xml:lang=String> String
+type Note     = <skos:scopeNote xml:lang=String> String;;
+\end{minted}
+
+La T-Box, così come definita nel sistema di tipi di CDuce, descrive formalmente gli elementi che compongono un documento RDF compatibile con il modello in uso.
+
+\begin{itemize}
+  \item \mintinline{ocaml}{Ontology} è il tipo principale e rappresenta l'intero documento RDF. È costituito da un elemento \mintinline{ocaml}{<rdf:RDF>} con un attributo \mintinline{ocaml}{xml:base} di tipo \texttt{String}, e contiene una lista di elementi di tipo \mintinline{ocaml}{Class}.
+  
+  \item \mintinline{ocaml}{Class} rappresenta ciascuna classe dell'ontologia. È modellata come un elemento \mintinline{ocaml}{<owl:Class>} con un attributo identificativo \mintinline{ocaml}{rdf:about}, e può contenere una lista di attributi (\texttt{ClassAtt}) che ne descrivono la struttura.
+  
+  \item \mintinline{ocaml}{ClassAtt} è un tipo somma che raccoglie i possibili attributi semantici associati a una classe:
+  \begin{itemize}
+    \item \mintinline{ocaml}{SubClass} descrive una relazione di specializzazione tra classi, attraverso un riferimento alla superclasse indicato tramite \texttt{rdf:resource}.
+    
+    \item \mintinline{ocaml}{EqClass} rappresenta una relazione di equivalenza. Può essere definita:
+    \begin{itemize}
+      \item in forma semplice, con un attributo \mintinline{ocaml}{rdf:resource},
+      \item oppure in forma esplicita, tramite un sotto-elemento\\ \mintinline{ocaml}{<owl:Restriction>} contenente ulteriori vincoli descritti da \mintinline{ocaml}{EqAttr}.
+    \end{itemize}
+    
+    \item \mintinline{ocaml}{EqAttr} definisce i contenuti di una restrizione OWL, rappresentata come un elemento \mintinline{ocaml}{<owl:Restriction>} che può includere ulteriori sotto-elementi (non tipizzati, espressi con \mintinline{ocaml}{AnyXml*}).
+    
+    \item \mintinline{ocaml}{Label} fornisce un'etichetta descrittiva della classe in linguaggio naturale, tramite un elemento \mintinline{ocaml}{<rdfs:label>} con attributo \mintinline{ocaml}{xml:lang}.
+    
+    \item \mintinline{ocaml}{Note} aggiunge una nota contestuale alla classe, mediante un elemento\\ \mintinline{ocaml}{<skos:scopeNote>} anch'esso accompagnato da \mintinline{ocaml}{xml:lang}.
+  \end{itemize}
+\end{itemize}
+
+Questa struttura permette un controllo statico rigoroso sui documenti RDF in ingresso, garantendo che ogni elemento sia ben formato e strutturalmente coerente con l'ontologia attesa.
+
+\paragraph{Prova di esecuzione della trasformazione} 
+A questo punto, possiamo mostrare come venga applicata la trasformazione all'ontologia di input, che include classi e attributi, ma che potrebbe contenere errori di struttura o elementi non validi.
+Utilizziamo come input la seguente ontologia:
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.persone/"
+         xml:base="http://www.persone/"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:skos="http://www.w3.org/2004/02/skos/core#">
+  
+  <owl:Class rdf:about="http://www.persone#A">
+    <rdfs:label xml:lang="en">Class A</rdfs:label>
+    <owl:Class rdf:about="http://www.persone#B">
+      <rdfs:label xml:lang="en">Class B</rdfs:label>
+    </owl:Class>
+  </owl:Class>
+  
+  <owl:Class rdf:about="http://www.persone#C">
+    <rdfs:label xml:lang="en">Class C</rdfs:label>
+  </owl:Class>
+</rdf:RDF>  
+\end{minted}
+
+In questa ontologia, la classe B è definita come sottoclasse di A, ma poiché tale struttura è errata (un'ulteriore dichiarazione di \mintinline{ocaml}{owl:Class} annidata non è ammessa), verrà rimossa durante il processo di trasformazione.
+A seguito dell'esecuzione della funzione \mintinline{ocaml}{transform_compatible_elements}, otterremo come output l'ontologia modificata:
+
+\begin{minted}[breaklines=true]{xml}
+<?xml version="1.0"?>
+<rdf:RDF xmlns="http://www.persone/"
+         xml:base="http://www.persone/"
+         xmlns:owl="http://www.w3.org/2002/07/owl#"
+         xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:skos="http://www.w3.org/2004/02/skos/core#">
+  
+  <owl:Class rdf:about="http://www.persone#A">
+    <rdfs:label xml:lang="en">Class A</rdfs:label>
+  </owl:Class>
+  
+  <owl:Class rdf:about="http://www.persone#C">
+    <rdfs:label xml:lang="en">Class C</rdfs:label>
+  </owl:Class>
+</rdf:RDF>
+\end{minted}
+
+In questo output, la classe B è stata rimossa, lasciando solo le classi A e C come validi elementi nell'ontologia.
+
+\subsection{Considerazioni finali}
+
+Le operazioni svolte in questa fase, come già evidenziato, sono esclusivamente di tipo \textbf{filtrante}: vengono rimossi elementi malformati, ridondanti o privi di validità strutturale, senza tuttavia introdurre modifiche logiche alla struttura originaria dell'ontologia. In particolare, non vengono eseguite inferenze né trasformazioni che implichino una comprensione logica del significato dei concetti rappresentati.
+
+Per interventi più avanzati (come l’arricchimento dell’ontologia, la riclassificazione automatica o la deduzione di nuove relazioni) sarebbe necessario l’impiego di un \textbf{reasoner}, ovvero un componente in grado di eseguire operazioni logiche sull’ontologia, sfruttandone la semantica.
+
+Nel prossimo capitolo verrà mostrato come l'utente potrà confrontare direttamente l'ontologia di input con quella risultante dal processo di trasformazione. Verrà inoltre introdotta la possibilità di caricare o generare dinamicamente una \textbf{struttura di confronto} per l'ontologia: tale struttura non sarà più fissa, ma potrà variare in base alle esigenze specifiche dell'utente o del contesto applicativo.
+
+Sarà inoltre presentato un meccanismo di supporto alle operazioni non deterministiche, che permetterà all’utente di interagire con il sistema per apportare modifiche fondate su conoscenze esterne o su suggerimenti generati da un \textbf{reasoner}. Quest’ultimo sarà in grado di eseguire ragionamenti logici sulla struttura e sulle relazioni dell’ontologia, abilitando una gestione semantica più articolata e consapevole. 
+
+La sezione che segue è dedicata invece all'analisi dettagliata dei costi computazionali associati alle principali fasi del processo di integrazione ontologica.
+
+\section{Analisi dell'algoritmo}
+
+In questa sezione, analizziamo l'algoritmo utilizzato per caricare, validare e trasformare le ontologie in un formato compatibile. L'algoritmo gestisce strutture RDF, OWL e SKOS, eseguendo operazioni su classi, attributi e relazioni definite nell'ontologia. Analizzeremo la \textbf{complessità computazionale} dell'algoritmo, considerando sia l'aspetto \textit{temporale} sia quello \textit{spaziale}, poiché i due risultano molto simili e possono essere trattati congiuntamente.
+
+Le operazioni più rilevanti includono:
+\begin{itemize} 
+\item Caricamento del file XML (\mintinline{ocaml}{safe_load_xml}) 
+\item Validazione degli elementi (\mintinline{ocaml}{validate_elements}) 
+\item Filtraggio degli attributi validi (\mintinline{ocaml}{filter_valid_attributes}) 
+\item Filtraggio delle classi valide (\mintinline{ocaml}{filter_valid_classes}) 
+\item Trasformazione degli elementi compatibili (\mintinline{ocaml}{transform_compatible_elements}) 
+\end{itemize}
+
+Per calcolare la complessità, consideriamo le seguenti variabili:
+\begin{itemize} 
+\item $n$ è la dimensione del file XML. 
+\item $k$ è il numero di classi nell'ontologia. 
+\item $m$ è il numero medio di attributi per classe. 
+\end{itemize}
+
+La seguente tabella riassume la complessità sia temporale che spaziale dei principali componenti dell’algoritmo nei vari casi:
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Componente}                        & \textbf{Ottimo} & \textbf{Medio}  & \textbf{Peggiore}  \\ \hline
+\texttt{safe\_load\_xml}                    & $O(1)$               & $O(n)$               & $O(n)$                 \\ \hline
+\texttt{validate\_elements}                & $O(1)$               & $O(1)$               & $O(1)$                 \\ \hline
+\texttt{filter\_valid\_attributes}          & Non esegue          & $O(m)$               & $O(m)$                 \\ \hline
+\texttt{filter\_valid\_classes}             & Non esegue          & $O(k \cdot m)$       & $O(k \cdot m)$         \\ \hline
+\texttt{transform\_compatible\_elements}    & Non esegue          & $O(k \cdot m)$       & $O(k \cdot m)$         \\ \hline
+\texttt{verify\_and\_transform\_ontology}   & $O(1)$               & $O(k \cdot m)$       & $O(k \cdot m)$         \\ \hline
+\end{tabular}
+\caption{Complessità computazionale dell'algoritmo nei vari casi}
+\label{tab:complexity-computational}
+\end{table}
+
+La complessità complessiva può essere calcolata sommando le complessità dei singoli componenti.
+
+Per prima cosa, calcoliamo la complessità di \mintinline{ocaml}{verify_and_transform_ontology}, ottenuta dalla somma di \mintinline{ocaml}{validate_elements} e \mintinline{ocaml}{transform_compatible_elements}:
+
+\[
+O(C_{\text{1}}) = O(1) + O(k \cdot m) = O(k \cdot m)
+\]
+
+A questo punto, la formula per la complessità totale media è la somma di\\ \mintinline{ocaml}{safe_load_xml} e \mintinline{ocaml}{verify_and_transform_ontology}:
+
+\[
+O(C_{\text{medio}}) = O(n) + O(k \cdot m)
+\]
+
+Pertanto, la complessità computazionale media dell’algoritmo è:
+
+\[
+O(C_{\text{medio}}) = O(n + k \cdot m)
+\]
+
+Nel caso peggiore, in cui tutte le operazioni vengono eseguite, la complessità totale è anch'essa:
+
+\[
+O(C_{\text{peggiore}}) = O(n + k \cdot m)
+\]
+
+Nel caso ottimo, in cui l'algoritmo lavora su dati minimi ed evita operazioni costose, la complessità si riduce a:
+
+\[
+O(C_{\text{ottimo}}) = O(1)
+\]
+
+\section{Analisi della complessità della funzione \textit{validate\_elements}}
+
+La funzione \texttt{validate\_elements} è progettata per eseguire un semplice controllo di tipo sull'elemento XML passato come input, verificando se corrisponde al tipo \texttt{Ontology}. Questo controllo avviene tramite un \textit{pattern matching} che, in termini di operazioni, è determinato da un confronto di tipo tra l'elemento e la struttura di dati definita.
+
+In un linguaggio come CDuce, i controlli di tipo sono generalmente operazioni \textbf{costanti}, poiché non richiedono un'esplorazione o traversamento della struttura. La funzione \texttt{validate\_elements} non attraversa ricorsivamente la struttura XML, né compie operazioni che dipendano dalla dimensione o dalla complessità della struttura stessa. Perciò, il tempo necessario per verificare se l'elemento XML è compatibile con il tipo \texttt{Ontology} non cresce al crescere della dimensione dell'input, ma è invece indipendente da essa.
+
+\subsection{Effetti della complessità O(1) di \textit{validate\_elements}}
+
+Poiché \texttt{validate\_elements} esegue solo un controllo statico di tipo, la sua complessità è di \( O(1) \). Questo significa che il tempo di esecuzione di questa funzione è costante, indipendentemente dalla dimensione dell'input.  
+
+\paragraph{Analisi del Controllo Statico dei Tipi}  
+In altre parole, il controllo statico dei tipi non richiede l'analisi dell'intera struttura XML, ma si limita a verificare se un elemento specifico corrisponde al tipo previsto. Questo avviene attraverso un confronto diretto tra il tipo dichiarato e il tipo atteso, il che implica che l'operazione può essere effettuata in tempo costante.  
+
+\paragraph{Esempio di Verifica}  
+Un esempio tipico è il controllo di un elemento XML rispetto a un tipo predefinito in una struttura ontologica. Se l'elemento \texttt{Event} deve essere verificato come istanza del tipo \texttt{Evento}, la funzione \texttt{validate\_elements} si limita a controllare che il nome del tag e il tipo corrispondano, senza attraversare ricorsivamente eventuali nodi figli o altre strutture nidificate.  
+
+\paragraph{Conclusione}  
+La chiave di questa operazione costante sta nel fatto che la funzione non esegue un'analisi esaustiva dell'intera struttura XML, ma si concentra unicamente sul livello corrente dell'elemento, mantenendo così la complessità temporale invariata rispetto alla dimensione dell'input.
+
+
+\subsection{Impatto sulla complessità totale}
+
+Anche se si considerasse una versione più complessa di \texttt{validate\_elements}, come un'implementazione che esplora o analizza il contenuto dell'elemento XML in modo ricorsivo o che confronta più attributi, la complessità dell'algoritmo non cambierebbe drasticamente. Infatti, la funzione \texttt{validate\_elements} è solo un passo nell'algoritmo complessivo, e la sua complessità non sarebbe il fattore dominante. Anche in un caso in cui la complessità di \texttt{validate\_elements} fosse \( O(k) \), dove \( k \) è la dimensione dell'elemento XML, la complessità totale dell'algoritmo rimarrebbe comunque dominata dalle operazioni più costose, come il filtraggio delle classi e degli attributi, che sono di complessità \( O(k \cdot m) \).
+
+\section{Considerazioni finali e miglioramenti}
+
+L'algoritmo attuale presenta una complessità temporale e spaziale di $O(n + k \cdot m)$ nel caso medio e peggiore. Tuttavia, ci sono diverse opportunità per migliorare le prestazioni:
+
+\begin{itemize}
+    \item \textbf{Ottimizzazione del caricamento XML}: Utilizzare un approccio di streaming (SAX) per ridurre l'uso di memoria e migliorare il caricamento di grandi file XML.
+    \item \textbf{Parallelizzazione}: Eseguire le operazioni di validazione, filtraggio e trasformazione in parallelo per ridurre i tempi di esecuzione.
+    \item \textbf{Ottimizzazione del filtraggio}: Usare strutture dati come hashmap o alberi per velocizzare i filtri di classi e attributi.
+    \item \textbf{Caching (dinamico) dei risultati}: Memorizzare i risultati intermedi per evitare calcoli ripetuti e migliorare l'efficienza.
+    \item \textbf{Adattamento dinamico}: Adattare l'algoritmo in base alla dimensione dell'ontologia, usando tecniche più efficienti per ontologie grandi.
+    \item \textbf{Ottimizzazione della trasformazione}: Migliorare l'algoritmo di trasformazione per ridurre il numero di operazioni necessarie.
+\end{itemize}
+
+Con questi miglioramenti, l'algoritmo potrebbe essere reso più scalabile ed efficiente, specialmente per ontologie di grandi dimensioni.

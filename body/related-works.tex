@@ -1,0 +1,172 @@
+\chapter[L'Integrazione e il Merge delle Ontologie: Studi Precedenti e Approcci]{L'Integrazione e il Merge delle Ontologie: Studi Precedenti e Approcci}
+
+\section{Introduzione}
+L'\textbf{editing} e la \textbf{manipolazione} di ontologie sono processi fondamentali nel contesto del semantic web, dove le ontologie servono a rappresentare e organizzare la conoscenza di un determinato dominio. Le ontologie vengono utilizzate in molti ambiti, dalla gestione della conoscenza nei sistemi informativi alla ricerca scientifica, fino all'integrazione semantica di dati provenienti da fonti eterogenee.
+
+Per realizzare questi obiettivi, esistono diversi strumenti, tra cui quelli grafici come \textbf{Protégé}(\cite{protege, sivakumar2011ontology}), che permettono un'operatività interattiva e visiva, e approcci più programmatici, come l'uso di linguaggi funzionali come \textbf{CDuce}, che offrono maggiore flessibilità e controllo nella trasformazione e fusione di ontologie \citep[cap. 3 e 4]{Camino_Thesis}.
+
+L’utilizzo di CDuce per la manipolazione di ontologie permette di automatizzare processi complessi come la conversione di strutture dati, il merge tra ontologie differenti e la trasformazione da tesauri a ontologie formali.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Trasformazione di tesauri in ontologie}
+In questo capitolo, descriviamo come utilizzare CDuce per creare un'ontologia a partire da una rappresentazione diversa di una base di conoscenza (KB). In particolare, ci concentreremo sulla trasformazione di un tesauro in un'ontologia. L'esempio scelto è sufficientemente rappresentativo per adattare lo stesso approccio ad altri casi. Per una spiegazione più formale su come rielaborare un tesauro, rimandiamo al lavoro di \citep[cap. 3]{Camino_Thesis}.
+
+Il principale vantaggio di tale trasformazione è ottenere un potere espressivo maggiore, consentendo quindi la possibilità di effettuare query più dettagliate e inferenze più sofisticate.
+
+Per capire meglio il concetto, lavoriamo sul tesauro \textit{Europeana Fashion Thesaurus}\cite{europeana_thesaurus}, come nella tesi di \citep[cap. 3]{Camino_Thesis}. \textit{Europeana Fashion Thesaurus} è un vocabolario controllato sviluppato per supportare l’indicizzazione e la ricerca nel dominio della moda culturale, all’interno del progetto europeo Europeana Fashion. È progettato per descrivere oggetti, tecniche, materiali e colori rilevanti per la moda storica e contemporanea, ed è strutturato secondo i principi SKOS\cite{miles2009skosreference, isaac2009skosprimer} (Simple Knowledge Organization System).
+
+La struttura ad albero del tesauro consente all'utente di accedere e arricchire la conoscenza in modo logico ed efficiente. Tuttavia, questa struttura ad albero rappresenta anche una limitazione. Consideriamo due esempi:
+\begin{itemize}
+    \item anche se sia il concetto di \textit{indumento} che il concetto di \textit{materiale} sono presenti, non esiste un modo formale per mettere in relazione i due concetti;
+    \item non possiamo inferire che una bandana sia un accessorio per la testa, perché la bandana non appartiene al ramo accessori per la testa dell'albero.
+\end{itemize}
+La trasformazione in un'ontologia ci consente di costruire relazioni più complesse per descrivere gli oggetti nel dominio in modo più ricco. La struttura dell'\textit{Europeana Fashion Thesaurus} è relativamente semplice. Esistono alcuni concetti principali come radici di alberi di sotto-concetti e ci interessano i seguenti: oggetti di moda, colori, tecniche, materiali. Ogni concetto è rappresentato con un tag \mintinline{xml}{Description}, che include una lista di attributi, tra cui il tag \mintinline{xml}{label} contenente il nome del concetto (in diverse lingue), il tag \texttt{broader} che punta al genitore dei sotto-concetti, il tag \mintinline{xml}{scopeNote} per descrivere il concetto e il tag \mintinline{xml}{exactMatch} che fa riferimento a \textit{The Getty Vocabularies} \cite{getty_vocab}.
+
+\subsection{Formalizzazione del tesauro e traduzione in ontologia}
+
+Ridescriviamo la struttura del tesauro in modo formale, codificandola in CDuce. In questo modo è possibile effettuare il parsing del tesauro e definire funzioni CDuce che traducano i concetti etichettati con \mintinline{xml}{Description} in classi OWL. Una possibile rappresentazione del tesauro in CDuce è la seguente:
+
+\begin{minted}[breaklines=true]{xml}
+type Thesaurus = <rdf:RDF> [Desc*]
+type Desc = <rdf:Description rdf:about=String> [DescAtt*]
+
+type DescAtt = AltLabel | InScheme | PrefLabel | ScopeNote | ExactMatch | Broader | Type
+type AltLabel = <skos:altLabel xml:lang=String> String
+type InScheme = <skos:inScheme rdf:resource=String> []
+type PrefLabel = <skos:prefLabel xml:lang=String> String
+type ScopeNote = <skos:scopeNote xml:lang=String> String
+type ExactMatch = <skos:exactMatch rdf:resource=String> []
+type Broader = <skos:broader rdf:resource=String> []
+type Type = <rdf:type rdf:resource=String> []
+\end{minted}
+
+Con questa formalizzazione, possiamo generare un'ontologia a partire dalla struttura del tesauro. Il risultato della traduzione consiste in una tassonomia espressa nel linguaggio OWL, in cui ciascun concetto viene rappresentato come una classe. La struttura risultante in CDuce per l'ontologia è la seguente:
+
+\begin{minted}[breaklines=true]{xml}
+type Ontology = <rdf:RDF xml:base=String> [Thing*]
+
+type Thing = Ont | Class
+type Ont = <owl:Ontology rdf:about=String> []
+
+type Class = <owl:Class rdf:about=String> [ClassAtt*]
+type ClassAtt = SubClass | Label | Note | Dictionary
+type SubClass = <rdf:subClassOf rdf:resource=String> []
+type Label = <rdf:label xml:lang=String> String
+type Note = <skos:scopeNote xml:lang=String> String
+type Dictionary = <skos:exactMatch rdf:resource=String> []
+\end{minted}
+
+Questa rappresentazione consente una trasformazione diretta e automatizzabile da un tesauro a un'ontologia OWL, conservando le relazioni semantiche e le informazioni descrittive dei concetti originali.
+
+\subsection{Trasformazione degli attributi}
+
+In questa sezione, definiamo le operazioni necessarie per trasformare gli attributi del tesauro in attributi della classe OWL. Non traduciamo il tag \mintinline{xml}{type}, poiché contiene solo due valori: \mintinline{xml}{Concept} e \mintinline{xml}{ConceptScheme}. Il valore \mintinline{xml}{ConceptScheme} fornisce solo informazioni che indicano che gli altri elementi del tesauro sono concetti, senza aggiungere nulla di significativo alla trasformazione in un'ontologia.  
+
+Le trasformazioni principali mirano a convertire gli attributi del tesauro in un formato compatibile con un'ontologia OWL, preservando il significato semantico e la struttura originale. Alcuni attributi del tesauro vengono riformulati per aderire alle convenzioni OWL, ad esempio gli attributi che forniscono note descrittive, dizionari di corrispondenza o etichette preferenziali e alternative. Viene inoltre effettuata una trasformazione dei concetti gerarchici, garantendo che le relazioni di sottoclasse siano correttamente rappresentate.  
+
+Queste trasformazioni permettono di mappare con precisione gli elementi del tesauro in un'ontologia OWL, mantenendo sia la struttura concettuale che le informazioni linguistiche originarie.
+
+\subsection{Trasformazione di concetti SKOS in classi OWL e costruzione dell'ontologia}
+
+Per trasformare un concetto SKOS in una classe OWL, definiamo due funzioni principali. La prima funzione ha il compito di trasformare ciascun attributo del concetto (di tipo \mintinline{xml}{DescAtt}) in uno o più attributi della classe (di tipo \mintinline{xml}{ClassAtt}). La seconda funzione costruisce la struttura esterna della classe OWL, sfruttando la prima funzione per convertire l'intero insieme di attributi del concetto SKOS.
+
+Una volta definito il processo di trasformazione per un singolo concetto, possiamo applicare sistematicamente queste funzioni a tutti i concetti presenti nel tesauro. In questo modo, otteniamo una vera e propria ontologia: una rappresentazione tassonomica dei concetti che, grazie alla formalizzazione OWL, consente di eseguire inferenze logiche e query semantiche avanzate.
+
+Questa operazione rappresenta un passaggio fondamentale per l'integrazione del thesaurus all'interno del Web Semantico, permettendo di sfruttare la struttura lessicale esistente in contesti applicativi che richiedono una formalizzazione ontologica.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Introduzione al merge di ontologie}
+
+Il processo di \textit{merge} \citep[cap. 4]{Camino_Thesis} tra ontologie implica la combinazione coerente di conoscenze provenienti da diverse fonti ontologiche per ottenere un'ontologia unificata, più completa e ricca di informazioni. Questo approccio è particolarmente utile in diverse situazioni, tra cui:
+
+\begin{itemize}
+    \item L'esistenza di più ricerche che modellano lo stesso dominio da prospettive complementari.
+    \item La necessità di tradurre concetti tra linguaggi ontologici differenti.
+    \item L'integrazione di domini di conoscenza eterogenei provenienti da fonti diverse.
+\end{itemize}
+
+\section{Caso di studio: società e abbigliamento medievale}
+
+Il nostro studio si concentra sull'integrazione di tre ontologie distinte relative ai concetti di società e abbigliamento medievale \citep[cap. 4]{Camino_Thesis}:
+
+\begin{description}
+    \item[Società] Un ontologia di base che descrive le relazioni fondamentali, tra cui:
+    \begin{itemize}
+        \item \texttt{born\_in} (luogo di nascita)
+        \item \texttt{is} (status sociale)
+        \item \texttt{work\_as} (occupazione)
+    \end{itemize}
+    
+    \item[Persone] Un modello dettagliato degli individui con informazioni quali:
+    \begin{itemize}
+        \item Relazioni familiari (\texttt{parent\_of}, \texttt{marry})
+        \item Date di nascita e morte
+    \end{itemize}
+    
+    \item[Moda] Un tesauro europeo che arricchisce la conoscenza con concetti relativi alla moda, tra cui:
+    \begin{itemize}
+        \item \texttt{made\_of} (materiali)
+        \item \texttt{crafted\_with} (tecniche)
+        \item \texttt{color} (colori)
+    \end{itemize}
+\end{description}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Funzioni per il merge}
+
+\subsection{Caricamento e struttura base}
+
+Il processo di integrazione tra più ontologie richiede una gestione attenta e modulare delle strutture coinvolte. In questa prospettiva, sono state sviluppate funzioni specifiche per supportare le principali operazioni necessarie. In primo luogo, è fondamentale garantire che ogni ontologia caricata sia conforme a una struttura coerente e processabile: a tal fine, vengono impiegate routine di caricamento e validazione dei dati, che permettono di verificare la correttezza semantica dei file XML in ingresso.
+
+\subsection{Filtraggio e analisi semantica}
+
+Una volta caricate, le ontologie devono essere esplorate e filtrate in base ai concetti rilevanti per l’obiettivo finale. Per navigare le gerarchie concettuali e semantiche, si ricorre a tecniche di analisi ricorsiva delle sottoclassi, che consentono di individuare relazioni ereditarie e collegamenti tra classi affini. Parallelamente, il filtraggio semantico permette di isolare concetti chiave (ad esempio, distinguere materiali naturali da quelli artificiali) e di valutare i vincoli logici associati agli oggetti d’interesse, come i capi d’abbigliamento.
+
+Questa fase include anche l'applicazione di condizioni logiche complesse, dove l'uso di costrutti funzionali tipici della programmazione funzionale (come il filtraggio booleano su liste) permette una valutazione modulare e componibile delle condizioni di integrazione.
+
+\subsection{Integrazione finale}
+
+L’integrazione vera e propria rappresenta l’ultimo stadio del processo. Qui si combinano le informazioni provenienti dalle diverse sorgenti in un’unica ontologia coerente. Il risultato non è semplicemente una giustapposizione dei dati, ma una ristrutturazione semantica orientata all’unificazione concettuale. Particolare attenzione viene posta alla fusione delle entità comuni, come le classi legate al concetto di \texttt{People}, e alla preservazione delle relazioni ontologiche originali.
+
+In questa fase viene inoltre assicurata la coerenza tra i materiali e i relativi indumenti, con particolare enfasi sulla selezione di quelli naturali, più rilevanti per il dominio di interesse. Il risultato finale è un’ontologia arricchita, capace di rappresentare in modo più espressivo e strutturato la conoscenza integrata.
+
+\subsection{Ontologia risultante}
+
+L'ontologia prodotta a valle del processo di merge conserva l’informazione essenziale delle fonti originali, ma la riorganizza secondo criteri di coerenza semantica e utilità applicativa. Viene ottenuta una struttura in cui le classi condivise, come \texttt{People}, sono unificate e le proprietà sociali provenienti da diverse ontologie vengono integrate. Inoltre, l’ontologia risultante fornisce una rappresentazione dettagliata e precisa dei capi d’abbigliamento storici, corredati di informazioni accurate sui materiali naturali che li compongono.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Discussione e conclusioni}
+
+Il confronto tra l'approccio visuale offerto da \textit{Protégé} e quello programmatico di \textit{CDuce} evidenzia differenze sostanziali in termini di controllo, precisione e flessibilità, come riassunto nella seguente tabella:
+
+\begin{table}[h]
+    \centering
+    \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Aspetto} & \textbf{Protégé} & \textbf{CDuce} \\ \hline
+    Selezione elementi & Manuale / tramite query & Programmabile \\ \hline
+    Controllo dei tipi & A runtime & Statico \\ \hline
+    Flessibilità & Limitata & Elevata \\ \hline
+    Complessità d’uso & Bassa & Media \\ \hline
+    \end{tabular}
+    \caption{Confronto tra gli approcci Protégé e CDuce}
+\end{table}
+
+L'utilizzo di CDuce si è dimostrato particolarmente vantaggioso nel contesto di trasformazioni complesse e integrazione semantica tra ontologie:
+
+\begin{itemize}
+    \item Il \textbf{controllo statico dei tipi} consente di rilevare e prevenire errori strutturali già in fase di compilazione, garantendo una maggiore coerenza del modello.
+    
+    \item La \textbf{natura funzionale e programmabile} di CDuce permette di definire trasformazioni sofisticate in modo modulare e riutilizzabile.
+    
+    \item L’integrazione di \textbf{domini eterogenei} si è rivelata efficace, a condizione di disporre di strumenti espressivi come CDuce, in grado di operare su strutture XML in modo dichiarativo e controllato.
+\end{itemize}
+
+In conclusione, l’approccio programmatico proposto non solo rappresenta una valida alternativa all’editing visuale, ma si presta in modo naturale a compiti avanzati di manipolazione semantica, come l’unione automatizzata e controllata di più ontologie.

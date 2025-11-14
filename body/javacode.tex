@@ -1,0 +1,1603 @@
+\chapter[Interfaccia Java per la Validazione e Modifica di Ontologie con CDuce]{Interfaccia Java per la Validazione e Modifica di Ontologie con CDuce} \label{cap:java_system}
+
+In questa sezione viene presentato il codice Java sviluppato come \textit{wrapper} per il codice CDuce illustrato nella sezione precedente. Tale componente aggiunge funzionalità avanzate, tra cui una maggiore flessibilità nella selezione della T-Box da utilizzare per il confronto tra ontologie e un'interfaccia grafica progettata per semplificare l'interazione con l'utente, rendendo il sistema complessivamente più accessibile e user-friendly.\\
+Il codice completo è disponibile nella \textbf{repository ufficiale del progetto}\cite{java_transformer_repo}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/UML/UMLGeneral.png}
+    \caption{Preview UML classi}
+    \label{fig:dcd-all-classes}
+\end{figure}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Il codice CDuce con placeholder}
+
+Nel codice CDuce presentato nel \hyperref[cap:cduce_code]{\textbf{Capitolo 5}}, sono stati introdotti diversi \textbf{placeholder} (segnaposto) al fine di garantire un elevato grado di configurabilità e adattabilità rispetto all'ontologia specifica da elaborare. \\
+Tali placeholder vengono sostituiti dinamicamente dal programma Java (che verrà analizzato nei paragrafi successivi) con i contenuti opportuni per ciascun caso d'uso. In questo modo è possibile eseguire operazioni differenti, mantenendo tuttavia la coerenza con gli schemi previsti dall'ontologia di riferimento.\\
+Di seguito, verranno analizzati nel dettaglio.
+
+\paragraph{NAMESPACE\_PLACEHOLDER}
+Questo placeholder si trova subito dopo la dichiarazione dei namespace predefiniti. Il suo scopo è permettere l'inserimento dinamico di nuovi namespace specifici per l'ontologia in uso, in aggiunta a quelli forniti di default.
+
+\begin{minted}[breaklines=true]{ocaml}
+namespace skos = "http://www.w3.org/2004/02/skos/core#";;
+namespace owl = "http://www.w3.org/2002/07/owl#";;
+namespace rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";;
+namespace xml = "http://www.w3.org/XML/1998/namespace";;
+namespace xsd = "http://www.w3.org/2001/XMLSchema#";;
+namespace rdfs = "http://www.w3.org/2000/01/rdf-schema#";;
+{NAMESPACE_PLACEHOLDER}
+\end{minted}
+
+\paragraph{STRUCTURE\_PLACEHOLDER}
+Situato nella sezione dedicata alla definizione della struttura dell'ontologia, questo placeholder consente di specificare dinamicamente i tipi e i vincoli necessari per modellare l'ontologia secondo lo schema desiderato.
+
+\begin{minted}[breaklines=true]{ocaml}
+(* Define the ontology structure using CDuce's type system. *)
+{STRUCTURE_PLACEHOLDER}
+;;
+\end{minted}
+
+\paragraph{FILTER\_ATTRIBUTES\_PLACEHOLDER}
+All'interno della funzione\\ \mintinline{ocaml}{filter_valid_attributes}, questo placeholder viene utilizzato per stabilire i criteri di validità degli attributi associati a una determinata classe.
+
+\begin{minted}[breaklines=true]{ocaml}
+let fun filter_valid_attributes (atts : [ AnyXml* ]) : [ AnyXml* ] =
+  match atts with
+    | [] -> []                                  (* Return empty list if there are no attributes *)
+    {FILTER_ATTRIBUTES_PLACEHOLDER}
+    | (_ , rest)           -> (
+        filter_valid_attributes rest     (* Discard invalid attributes *)
+      );;    
+\end{minted}
+
+\paragraph{FILTER\_CLASSES\_PLACEHOLDER}
+Presente nella funzione\\ \mintinline{ocaml}{filter_valid_classes}, questo placeholder consente di definire le condizioni per identificare le classi valide nell'ontologia, escludendo eventuali elementi non rilevanti.
+
+
+\begin{minted}[breaklines=true]{ocaml}
+let fun filter_valid_classes (classes : [ AnyXml* ]) : [ AnyXml* ] =
+  match classes with
+    | [] -> [] (* Check for empty structures *)
+    {FILTER_CLASSES_PLACEHOLDER}
+    | (_, rest) -> 
+          (
+            filter_valid_classes rest  (* Remove non-owl:Class elements *)
+          );;
+\end{minted}
+
+\paragraph{INPUT\_FILE\_PLACEHOLDER}
+Questo placeholder viene utilizzato nella fase di caricamento del file XML e rappresenta il percorso del file da elaborare.
+
+\begin{minted}[breaklines=true]{ocaml}
+let xml_file = safe_load_xml "{INPUT_FILE_PLACEHOLDER}";;
+\end{minted}
+
+\paragraph{ENTRYPOINT\_PLACEHOLDER}
+Collocato nella parte finale del codice, questo segnaposto definisce il punto di ingresso principale dell'esecuzione. Come vedremo in seguito, sono previsti due tipi di entry point: uno per la \textbf{verifica} dell'ontologia e uno per la sua \textbf{trasformazione}. La riga finale \mintinline{ocaml}{print "EXIT"} è utile in fase di esecuzione da linea di comando, in quanto segnala al programma Java la corretta conclusione del processo.
+
+
+\begin{minted}[breaklines=true]{ocaml}
+{ENTRYPOINT_PLACEHOLDER}
+
+print "EXIT\n";;
+\end{minted}
+
+L'impiego di questi placeholder consente una progettazione modulare e flessibile del codice CDuce, facilitando l'adattamento del programma a diversi contesti ontologici senza la necessità di modificarne la struttura complessiva.
+
+\subsection{Entry point del codice}
+
+Il codice CDuce prevede due possibili punti di ingresso (\textbf{entry point}) che determinano il comportamento dell'applicazione in funzione dell’operazione richiesta: la \textbf{verifica} della validità dell’ontologia oppure la sua \textbf{trasformazione}.
+
+\paragraph{ENTRYPOINT\_VERIFY}
+Questo entry point viene utilizzato per verificare che l’ontologia caricata sia conforme ai vincoli e alle specifiche previste. In caso di esito positivo, il programma stampa \mintinline{bash}{"VALID ONTOLOGY"}; in caso contrario, stampa\\ \mintinline{bash}{"INVALID ONTOLOGY"}.
+
+\begin{minted}[breaklines=true]{ocaml}
+if (validate_elements xml_file) then
+    print "VALID ONTOLOGY\n"
+else
+    print "INVALID ONTOLOGY\n";;
+\end{minted}
+
+\paragraph{ENTRYPOINT\_TRANSFORM}
+Questo punto di ingresso consente di eseguire un controllo di validità sull’ontologia e, qualora necessario, applicare una trasformazione per correggere eventuali incongruenze. Se l’ontologia trasformata risulta valida, viene salvata in un file (il cui percorso è indicato tramite un placeholder) e viene stampato \mintinline{bash}{"FILE SAVED"}; altrimenti, il programma restituisce \mintinline{bash}{"FAILED"}.
+
+\begin{minted}[breaklines=true]{ocaml}
+(* Verify ontology validity and transform if necessary *)
+let valid_ontology = verify_and_transform_ontology xml_file;;
+
+(* Save the transformed ontology if valid *)
+if (validate_elements valid_ontology) then
+(
+    print "FILE SAVED\n";
+    dump_to_file_utf8 "{OUTPUT_FILE_PLACEHOLDER}" (print_xml_utf8 valid_ontology)
+)
+else
+    print "FAILED\n";;
+\end{minted}
+
+L’adozione di due entry point distinti consente di gestire in modo modulare ed efficiente operazioni differenti, rendendo il flusso di esecuzione flessibile e facilmente adattabile a contesti d’uso diversificati.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{CDuce e Java: gestione dei placeholder}
+
+La classe \mintinline{java}{CDucePlaceholderReplacer} è progettata per automatizzare la sostituzione di \textbf{placeholder} all'interno di un file di codice CDuce, con valori specificati in una mappa di sostituzioni. Questo processo permette di adattare dinamicamente il codice CDuce a diversi scenari senza la necessità di modifiche manuali nel codice sorgente, rendendo il sistema più flessibile e facilmente configurabile. Di seguito vengono descritti i componenti principali della classe e come essi operano.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/UML/placeholderReplacer.png}
+    \caption{UML per CDucePlaceholderReplacer}
+    \label{fig:dcd-cduceplaceholderreplacer}
+\end{figure}
+
+\subsection{Struttura della classe \textit{CDucePlaceholderReplacer}}
+
+La classe \mintinline{java}{CDucePlaceholderReplacer} offre due funzionalità principali: la sostituzione dei placeholder e la gestione dei file di input/output. Essa utilizza le variabili d'ambiente per ottenere i percorsi dei file, migliorando così la modularità e la configurabilità.
+
+Il metodo \mintinline{java}{replacePlaceholders(Map<String, String> placeholders)} legge un file\\ CDuce, sostituisce i placeholder con i valori forniti in una mappa e salva il risultato in un nuovo file. Qui sotto si può vedere un frammento del codice:
+
+\begin{minted}[breaklines=true]{java}
+try (BufferedReader reader = new BufferedReader(new FileReader(cduceCodeInputPath));
+     BufferedWriter writer = new BufferedWriter(new FileWriter(cduceCodeOutputPath))) {
+    String line;
+    while ((line = reader.readLine()) != null) {
+        for (var entry : placeholders.entrySet())
+            line = line.replace(entry.getKey(), entry.getValue());
+        writer.write(line);
+        writer.newLine();
+    }
+}
+\end{minted}  
+
+\paragraph{Funzionamento}  
+\begin{itemize}
+    \item \textbf{Lettura del file}: il metodo apre il file di input e lo legge riga per riga.  
+    \item \textbf{Sostituzione dei placeholder}: ogni riga viene analizzata e, se contiene dei placeholder (es. \mintinline{java}{"{PLACE_HOLDER}"}), questi vengono sostituiti con i valori forniti nella mappa.  
+    \item \textbf{Scrittura del file aggiornato}: le righe modificate vengono salvate in un nuovo file, mantenendo la struttura originale.  
+\end{itemize}  
+
+\subsection{Utilizzo del \textit{CDucePlaceholderReplacer}}
+
+Per utilizzare la classe \mintinline{java}{CDucePlaceholderReplacer}, è sufficiente creare un'istanza della classe passando i nomi dei file di input e output, quindi invocare il metodo\\ \mintinline{java}{replacePlaceholders} con una mappa di placeholder e i relativi valori di sostituzione.
+Ecco un esempio di utilizzo:
+
+\begin{minted}[breaklines=true]{java}
+Map<String, String> placeholders = Map.of("{PLACEHOLDER1}", "value1", "{PLACEHOLDER2}", "value2");
+CDucePlaceholderReplacer replacer = new CDucePlaceholderReplacer("inputFileName", "outputFileName");
+replacer.replacePlaceholders(placeholders);
+\end{minted}
+
+In questo esempio:
+\begin{itemize}
+    \item \mintinline{java}{{PLACEHOLDER1}} e \mintinline{java}{{PLACEHOLDER2}} sono i placeholder da sostituire nel codice CDuce.
+    \item \mintinline{java}{"inputFileName"} è il nome del file di input contenente il codice CDuce originale.
+    \item \mintinline{java}{"outputFileName"} è il nome del file di output dove verrà scritto il codice modificato.
+\end{itemize}
+
+La classe \mintinline{java}{CDucePlaceholderReplacer} permette quindi di personalizzare dinamicamente il codice CDuce, rendendolo altamente configurabile in base alle esigenze specifiche.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Gestione dei template di codice CDuce}
+
+La classe \mintinline{java}{CDuceCodeLoader} è progettata per caricare e sostituire i \textbf{templates} all'interno dei \textbf{placeholders} di codice CDuce. Essa supporta il caricamento dei template per la verifica e la trasformazione, nonché il caricamento di template per la struttura e il filtraggio dei namespace, strutture, attributi e classi.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/UML/cduceCodeLoader.png}
+    \caption{UML per CDuceCodeLoader}
+    \label{fig:dcd-cducecodeloader}
+\end{figure}
+
+\subsection{Metodo \textit{loadCheckStructure}}  
+
+Il metodo \mintinline{java}{loadCheckStructure} si occupa di caricare un template di codice CDuce per il controllo della struttura di un'ontologia, sostituendo dinamicamente i placeholder con i dati specifici relativi a namespace, struttura, attributi e classi.
+
+\begin{minted}[breaklines=true]{java}
+public static void loadCheckStructure(List<String> namespaces, List<String> structure,
+                                          List<String> attributes, List<String> classes) {
+    try {
+        // Convert lists to single strings for placeholders
+        String namespaceString = String.join("\n", namespaces);
+        String structureString = String.join("\n", structure);
+
+        // Initialize the placeholder replacer
+        CDucePlaceholderReplacer placeholderReplacer =
+                new CDucePlaceholderReplacer("base_code.cd", "init_code.cd");
+
+        // Map the placeholders to the actual content
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("{NAMESPACE_PLACEHOLDER}", namespaceString);
+        placeholders.put("{STRUCTURE_PLACEHOLDER}", structureString);
+        placeholders.put("{FILTER_ATTRIBUTES_PLACEHOLDER}",
+                loadTemplateAndSubstitute("FILTER_ATTRIBUTES", attributes));
+        placeholders.put("{FILTER_CLASSES_PLACEHOLDER}",
+                loadTemplateAndSubstitute("FILTER_CLASSES", classes));
+
+        // Perform placeholder replacement
+        placeholderReplacer.replacePlaceholders(placeholders);
+    } catch (Exception e) {
+        AppLogger.severe("Error loading structure check template: " + e.getMessage());
+    }
+}
+\end{minted}
+\paragraph{Funzionamento}  
+\begin{itemize}
+    \item \textbf{Preparazione dei dati}: le liste fornite in input vengono convertite in stringhe, ciascuna separata da a capo, pronte per essere inserite nei rispettivi placeholder.  
+    \item \textbf{Mappatura dei placeholder}: viene creata una mappa che associa ciascun segnaposto al contenuto corrispondente (namespace, struttura, attributi, classi). I segnaposto complessi relativi ai filtri sono costruiti tramite il metodo \mintinline{java}{loadTemplateAndSubstitute}.  
+    \item \textbf{Sostituzione e generazione}: il template di codice di base viene processato e riscritto con i dati forniti, generando il file \textbf{init\_code.cd}, che include l’intera struttura dell’ontologia.  
+\end{itemize}  
+
+Al termine dell'esecuzione, il file \textbf{init\_code.cd} rappresenta il punto di partenza per tutte le operazioni successive, contenendo al suo interno la struttura ontologica e i namespace opportunamente configurati.
+
+\subsection{Caricamento del codice di verifica e trasformazione}  
+
+Per l'elaborazione delle ontologie, vengono utilizzati due metodi che caricano i template di codice CDuce, sostituendo i placeholder con i percorsi dei file di input e output, nonché con gli entry point delle operazioni richieste.  
+
+\begin{minted}[breaklines=true]{java}
+static void loadVerifyMain(String ontologyInput) {
+    try {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("{INPUT_FILE_PLACEHOLDER}", ontologyInput);
+        placeholders.put("{ENTRYPOINT_PLACEHOLDER}", loadTemplate("ENTRYPOINT_VERIFY"));
+
+        new CDucePlaceholderReplacer("init_code.cd", "verify_code.cd")
+                .replacePlaceholders(placeholders);
+    } catch (Exception e) {
+        AppLogger.severe("Error loading verification code template: " + e.getMessage());
+    }
+}
+
+static void loadTransformMain(String ontologyInput, String ontologyOutput) {
+    try {
+        Map<String, String> placeholders = new HashMap<>();
+        placeholders.put("{INPUT_FILE_PLACEHOLDER}", ontologyInput);
+        placeholders.put("{ENTRYPOINT_PLACEHOLDER}", loadTemplate("ENTRYPOINT_TRANSFORM"));
+        placeholders.put("{OUTPUT_FILE_PLACEHOLDER}", ontologyOutput);
+
+        new CDucePlaceholderReplacer("init_code.cd", "transform_code.cd")
+                .replacePlaceholders(placeholders);
+    } catch (Exception e) {
+        AppLogger.severe("Error loading transformation code template: " + e.getMessage());
+    }
+}
+\end{minted}  
+
+\paragraph{Funzionamento}
+Entrambi i metodi seguono una logica simile:  
+\begin{itemize}
+    \item \textbf{Preparazione dei placeholder}: viene creata una mappa che associa i placeholder ai valori reali, tra cui il file di input, l'entry point dell'operazione e, nel caso della trasformazione, il file di output.  
+    \item \textbf{Sostituzione nel template}: il template CDuce viene aggiornato sostituendo i placeholder con i valori effettivi.  
+    \item \textbf{Generazione del codice}: il codice risultante viene salvato e reso pronto per l'esecuzione.  
+\end{itemize}  
+
+\paragraph{Differenze tra verifica e trasformazione}
+La principale differenza tra i due metodi è che:  
+\begin{itemize}
+    \item \textit{loadVerifyMain} configura il codice per la verifica dell'ontologia, sostituendo solo il percorso del file di input e il punto di ingresso dell'operazione.  
+    \item \textit{loadTransformMain} aggiunge anche la gestione del file di output, poiché l'operazione di trasformazione genera una nuova versione dell'ontologia.  
+\end{itemize}  
+
+\subsection{Metodo \textit{loadTemplateAndSubstitute}}  
+
+Il metodo \mintinline{java}{loadTemplateAndSubstitute} ha il compito di generare dinamicamente una sequenza di frammenti di codice CDuce partendo da un template base, che viene personalizzato iterativamente utilizzando una lista di elementi (come attributi o classi). Il risultato è una stringa composta da più versioni del template, ciascuna adattata al contenuto specifico dell'elemento.
+
+\paragraph{Funzionamento dettagliato}
+
+\begin{itemize}
+    \item \textbf{Caricamento del template}: per ogni elemento nella lista in input, il metodo richiama \mintinline{java}{loadTemplate(templateName)}, che recupera un frammento di codice CDuce corrispondente al nome specificato (es. \texttt{"FILTER\_CLASSES"} o\\ \texttt{"FILTER\_ATTRIBUTES"}). I template sono memorizzati in un file JSON\cite{orgjson_json_20231013} esterno, organizzato come una mappa di stringhe in cui la chiave è il nome del template e il valore è il codice CDuce corrispondente, contenente uno o più segnaposto.
+
+    \item \textbf{Sostituzione del placeholder}: il segnaposto \texttt{\{PLACEHOLDER\}} all'interno del codice viene sostituito con il valore corrente della lista. Questa operazione produce una versione personalizzata del template, adatta all'elemento specifico.
+
+    \item \textbf{Costruzione dell'output}: ciascun frammento modificato viene concatenato a una stringa cumulativa. Alla fine, il metodo restituisce l'intero blocco di codice generato, che può essere utilizzato direttamente o incluso in ulteriori trasformazioni.
+
+    \item \textbf{Gestione degli errori}: qualora il template richiesto non possa essere caricato correttamente (ad esempio, per un errore nel file JSON), il metodo interrompe l'elaborazione e restituisce \mintinline{java}{null}, segnalando così l’impossibilità di proseguire.
+\end{itemize}
+
+\paragraph{Struttura del file JSON dei template}
+
+Il file JSON utilizzato funge da contenitore centralizzato per tutti i frammenti CDuce riutilizzabili. Ogni voce del file è una coppia chiave-valore in cui:
+\begin{itemize}
+    \item la \textbf{chiave} rappresenta il nome identificativo del template;
+    \item il \textbf{valore} è una stringa CDuce contenente uno o più segnaposto, come\\ \texttt{\{PLACEHOLDER\}} o \texttt{\{OUTPUT\_FILE\_PLACEHOLDER\}}, destinati a essere sostituiti dinamicamente a loro volta.
+\end{itemize}
+
+Il file JSON (riformattato per essere più leggibile) è il seguente:
+\begin{minted}[breaklines=true]{json}
+{
+  "FILTER_ATTRIBUTES": 
+    "| (s & {PLACEHOLDER}, rest) -> 
+        [s] @ filter_valid_attributes rest",
+
+  "FILTER_CLASSES": 
+    "| ({PLACEHOLDER} (att & [ AnyXml* ]), rest) ->\n
+        let valid_attributes = filter_valid_attributes att in\n
+        if not (valid_attributes = []) then\n
+          [{PLACEHOLDER} valid_attributes] @ filter_valid_classes rest\n
+        else\n
+          filter_valid_classes rest",
+
+  "ENTRYPOINT_VERIFY": 
+    "if (validate_elements xml_file) then\n
+       print \"VALID ONTOLOGY\\n\"\n
+     else\n
+       print \"INVALID ONTOLOGY\\n\";;",
+
+  "ENTRYPOINT_TRANSFORM": 
+    "(* Verify ontology validity and transform if necessary *)\n
+     let valid_ontology = verify_and_transform_ontology xml_file;;\n\n
+     (* Save the transformed ontology if valid *)\n
+     if (validate_elements valid_ontology) then\n
+       (\n
+         print \"FILE SAVED\\n\";\n
+         dump_to_file_utf8 \"{OUTPUT_FILE_PLACEHOLDER}\" 
+         (print_xml_utf8 valid_ontology)\n
+       )\n
+     else\n
+       print \"FAILED\\n\";;"
+}
+\end{minted}
+
+Si possono osservare quattro voci principali nel file JSON: \texttt{"FILTER\_ATTRIBUTES"} e \texttt{"FILTER\_CLASSES"}, impiegate rispettivamente per il filtraggio degli attributi e delle classi, e i due entry point \texttt{"ENTRYPOINT\_VERIFY"} e \texttt{"ENTRYPOINT\_TRANSFORM"}, dedicati rispettivamente alla verifica e alla trasformazione delle ontologie.
+
+Questo approccio consente una generazione del codice CDuce che risulta modulare, riutilizzabile e facilmente estendibile. La separazione tra logica applicativa e definizione dei modelli favorisce inoltre una manutenzione più semplice e una maggiore flessibilità nell’adattamento a differenti schemi ontologici.
+
+\subsection{Metodo \textit{loadTemplate}}  
+
+Il metodo \mintinline{java}{loadTemplate} ha il compito di recuperare un frammento di codice CDuce da un file JSON contenente template predefiniti, i quali possono essere riutilizzati per generare codice dinamico a partire da componenti standardizzati.
+
+Il file JSON, il cui percorso è ottenuto da una variabile d’ambiente (ad esempio \texttt{CDUCE\_TEMPLATE\_PATH}), contiene una mappatura tra nomi simbolici di template (come \texttt{"FILTER\_CLASSES"} o \texttt{"FILTER\_ATTRIBUTES"}) e i rispettivi blocchi di codice CDuce. L’accesso al contenuto è gestito attraverso la libreria \mintinline{java}{org.json.JSONObject}.
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Lettura del file JSON}: il metodo apre il file specificato dalla variabile d’ambiente e ne legge il contenuto carattere per carattere, costruendo una stringa completa rappresentante il documento JSON.
+    
+    \item \textbf{Parsing del contenuto}: il contenuto testuale viene convertito in un oggetto \mintinline{java}{JSONObject}, che consente un accesso diretto ai valori associati alle chiavi simboliche.
+
+    \item \textbf{Recupero del template}: tramite il metodo \mintinline{java}{optString(templateName)}, si tenta di estrarre il blocco di codice associato al nome passato come parametro. Se il valore restituito è vuoto (cioè la chiave non è presente o il contenuto è assente), il metodo ritorna \mintinline{java}{null}.
+
+    \item \textbf{Gestione degli errori}: in caso di problemi nella lettura del file (come file non esistente o non leggibile), viene stampato un messaggio di errore tramite il logger, e il metodo ritorna anch’esso \mintinline{java}{null}.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Classe \textit{ProcessExecutor}}
+
+La classe \mintinline{java}{ProcessExecutor} è responsabile dell'esecuzione di comandi shell in ambiente Linux tramite \textbf{WSL} (\textbf{Windows Subsystem for Linux}\cite{microsoft_wsl}). Essa consente di inviare comandi da Java a un terminale Linux virtuale, catturando e restituendo l'output testuale prodotto.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{./images/UML/processExecutor.png}
+    \caption{UML per ProcessExecutor}
+    \label{fig:dcd-processexecutor}
+\end{figure}
+
+Qui di seguito è visibile un estratto del codice della classe:
+
+\begin{minted}[breaklines=true]{java}
+ProcessBuilder processBuilder = new ProcessBuilder("wsl");
+processBuilder.redirectErrorStream(true);
+Process process = processBuilder.start();
+
+try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));
+     BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+
+    String commandStr = String.join(" && ", command);
+    writer.write(commandStr + "\n");
+    writer.flush(); // Send the command to the shell
+
+    StringBuilder output = new StringBuilder();
+    String line;
+
+    while ((line = reader.readLine()) != null && !line.equals("EXIT")) { // NOTE: EXIT is a custom EOL!
+        AppLogger.info("Output: " + line); // Print each line of output for debugging
+        output.append(line).append("\n");
+    }
+
+    return output.toString();
+} // Exception handling...
+\end{minted}
+
+\paragraph{Funzionamento}
+
+Il metodo \mintinline{java}{execute}, al quale questo codice appartiene, segue una sequenza ben definita per garantire l'esecuzione sicura e controllata dei comandi:
+
+\begin{itemize}
+    \item \textbf{Avvio del processo WSL}: viene creato un nuovo processo tramite\\ \mintinline{java}{ProcessBuilder}\cite{oracle_processbuilder}, specificando il comando \texttt{"wsl"} come entry point per l'ambiente Linux. L'output standard e quello di errore vengono unificati per semplificare la lettura.
+    
+    \item \textbf{Invio dei comandi}: i comandi da eseguire sono concatenati con \mintinline{java}{"&&"} per garantire che vengano eseguiti in sequenza solo se ciascuno ha successo. I comandi concatenati vengono scritti nell’input del processo usando un\\ \mintinline{java}{BufferedWriter}, quindi inviati con \mintinline{java}{flush()}.
+
+    \item \textbf{Lettura dell’output}: l’output del processo viene letto riga per riga attraverso un \mintinline{java}{BufferedReader}. Ogni riga viene anche loggata per scopi diagnostici. La lettura continua fino al raggiungimento della stringa \texttt{"EXIT"}, che funge da segnale esplicito di terminazione dell’esecuzione lato shell.
+
+    \item \textbf{Restituzione del risultato}: l’output raccolto viene restituito come stringa, rappresentando il risultato testuale dell’intera esecuzione.
+\end{itemize}
+
+\paragraph{Nota importante}
+Il marker \texttt{"EXIT"} deve essere stampato esplicitamente all’interno dello script CDuce (o altro comando) per indicare la fine dell’output utile. Questa convenzione è fondamentale per evitare letture bloccanti e garantire la corretta sincronizzazione tra il processo WSL e il programma Java.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Gestione dei comandi CDuce per la verifica e trasformazione delle ontologie}
+
+La classe \mintinline{java}{CDuceCommandExecutor} è responsabile dell'esecuzione dei comandi CDuce per la verifica e trasformazione delle ontologie. Essa interagisce con la shell e utilizza l'ambiente CDuce per la validazione e la trasformazione delle ontologie.
+
+Nel nostro caso utilizziamo un sistema operativo Windows e di conseguenza viene fatto un forte uso della \textbf{WSL (Windows Subsystem for Linux)} per l'esecuzione dei comandi shell. Questo approccio consente di eseguire codice che richiede un ambiente Linux. Tuttavia, il sistema può essere facilmente modificato per eseguire su una macchina con una distribuzione Ubuntu, dove l'interazione con la shell avverrebbe direttamente senza l'uso di WSL.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/UML/cDuceCommandExecutor.png}
+    \caption{UML per CDuceCommandExecutor}
+    \label{fig:dcd-cducecommandexecutor}
+\end{figure}
+
+\subsection{Metodi \textit{verifyOntology} e \textit{transformOntology}}
+
+I metodi \mintinline{java}{verifyOntology} e \mintinline{java}{transformOntology} si occupano rispettivamente della verifica e della trasformazione di un'ontologia, utilizzando il linguaggio CDuce e comandi di shell. Entrambi i metodi si basano su un flusso di lavoro simile, che comprende il salvataggio dell'ontologia in formato XML, la generazione del codice CDuce, l'esecuzione dello script corrispondente e l'analisi dell'output.
+
+\subsubsection{Metodo \textit{verifyOntology}}
+
+Il metodo \mintinline{java}{verifyOntology} verifica la validità di un'ontologia. Se la verifica ha successo, restituisce \texttt{true}, altrimenti \texttt{false}.
+
+\begin{minted}[breaklines=true]{java}
+@Override
+public boolean verifyOntology(Ontology ontology) throws Exception {
+    ontology.saveXmlToFile(dotenv.get("ONTOLOGY_INPUT"));
+
+    CDuceCodeLoader.loadVerifyMain(
+        PathUtility.convertToWslPath(dotenv.get("ONTOLOGY_INPUT_ABSOLUTE"))
+    );
+
+    List<String> commands = prepareCommands(
+        dotenv.get("CDUCE_CODE_PATH_ABSOLUTE"), "verify_code.cd"
+    );
+    return parseVerificationOutput(executeShellCommands(commands));
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Salvataggio dell'ontologia}: il file XML viene scritto nel percorso di input definito nelle variabili d'ambiente.
+    \item \textbf{Preparazione del codice di verifica}: il metodo \mintinline{java}{loadVerifyMain} genera il codice CDuce per la verifica.
+    \item \textbf{Esecuzione della verifica}: vengono creati e inviati alla shell i comandi per eseguire lo script di verifica.
+    \item \textbf{Analisi del risultato}: l'output viene analizzato per determinare se l'ontologia è valida.
+\end{itemize}
+
+\subsubsection{Metodo \textit{transformOntology}}
+
+Il metodo \mintinline{java}{transformOntology} trasforma l'ontologia e restituisce il risultato trasformato, se l'operazione ha successo.
+
+\begin{minted}[breaklines=true]{java}
+@Override
+public Ontology transformOntology(Ontology ontology) throws Exception {
+    ontology.saveXmlToFile(dotenv.get("ONTOLOGY_INPUT"));
+
+    CDuceCodeLoader.loadTransformMain(
+        PathUtility.convertToWslPath(dotenv.get("ONTOLOGY_INPUT_ABSOLUTE")),
+        PathUtility.convertToWslPath(dotenv.get("ONTOLOGY_OUTPUT_ABSOLUTE"))
+    );
+
+    List<String> commands = prepareCommands(
+        dotenv.get("CDUCE_CODE_PATH_ABSOLUTE"), "transform_code.cd"
+    );
+
+    String output = executeShellCommands(commands);
+    return parseTransformationOutput(output);
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Salvataggio dell'ontologia}: il file XML dell'ontologia viene scritto nel percorso di input definito nelle variabili d'ambiente.
+    \item \textbf{Preparazione del codice di trasformazione}: il metodo \mintinline{java}{loadTransformMain} genera il codice CDuce per la trasformazione.
+    \item \textbf{Esecuzione della trasformazione}: vengono creati e inviati alla shell i comandi per l'esecuzione dello script.
+    \item \textbf{Analisi del risultato}: l'output viene analizzato e, se la trasformazione ha successo, viene restituita l'ontologia trasformata.
+\end{itemize}
+
+\subsection{Metodo \textit{prepareCommands}}
+
+Il metodo \mintinline{java}{prepareCommands} prepara la lista dei comandi shell da eseguire, specificando il percorso del codice CDuce e il nome dello script da eseguire.
+
+\begin{minted}[breaklines=true]{java}
+private List<String> prepareCommands(String cdPath, String script) {
+    return List.of(
+        "cd " + PathUtility.convertToWslPath(cdPath),  // Change directory to WSL path
+        "cduce " + script                             // Execute CDuce script
+    );
+}
+\end{minted}
+
+\paragraph{Nota sulla conversione dei percorsi}
+
+Il metodo sopra fa uso della funzione\\ \mintinline{java}{convertToWslPath}, definita all'interno della classe di utilità \mintinline{java}{PathUtility}, per convertire i percorsi di file dal formato Windows a un formato compatibile con l'ambiente Linux (come WSL). In particolare, la funzione:
+\begin{itemize}
+    \item rileva se il percorso è espresso nel formato Windows (es. \texttt{C:\textbackslash path\textbackslash to\textbackslash file});
+    \item converte la lettera del disco (es. \texttt{C:}) nel corrispondente punto di mount Linux (es. \texttt{/mnt/c});
+    \item sostituisce tutte le backslash (\texttt{\textbackslash}) con slash (\texttt{/}), in modo da ottenere un percorso valido in ambienti Unix-like.
+\end{itemize}
+
+Questa conversione è necessaria affinché i comandi CDuce, eseguiti tramite shell in ambiente Linux, possano accedere correttamente ai file generati nel sistema Windows.
+
+\subsection{Metodo \textit{executeShellCommands}}
+Il metodo \mintinline{java}{executeShellCommands} esegue i comandi shell forniti e restituisce l'output dell'esecuzione.
+
+\begin{minted}[breaklines=true]{java}
+private String executeShellCommands(List<String> commands) throws Exception {
+    ProcessExecutorInterface processExecutor = new ProcessExecutor();
+    String output = processExecutor.execute(commands);
+
+    if (output == null) throw new Exception("Unexpected output: null");
+    return output;
+}
+\end{minted}
+
+\paragraph{Funzionamento}  
+\begin{itemize}
+    \item \textbf{Creazione dell'oggetto ProcessExecutor}: viene creato un oggetto\\ \mintinline{java}{ProcessExecutor} per gestire l'esecuzione dei comandi shell.  
+    \item \textbf{Esecuzione dei comandi}: i comandi passati come lista vengono eseguiti dal metodo \mintinline{java}{execute} dell'oggetto \mintinline{java}{ProcessExecutor}.  
+    \item \textbf{Verifica dell'output}: se l'output restituito è nullo, viene sollevata un'eccezione, poiché si considera un risultato inaspettato.  
+    \item \textbf{Restituzione dell'output}: se l'output non è nullo, viene restituito come risultato dell'esecuzione.  
+\end{itemize}
+
+\subsection{Metodi per analisi risultati di verifica e trasformazione}
+
+Il metodo \mintinline{java}{parseVerificationOutput} analizza l'output della verifica dell'ontologia e restituisce \mintinline{java}{true} se l'ontologia è valida, \mintinline{java}{false} altrimenti.
+
+\begin{minted}[breaklines=true]{java}
+private boolean parseVerificationOutput(String output) throws Exception {
+    if (output.contains("LOADED\nVALID ONTOLOGY\n")) return true; // Valid ontology
+    else if (output.contains("LOADED\nINVALID ONTOLOGY\n") || output.contains("SYNTAX ERROR"))
+        return false; // Invalid ontology or syntax error
+    else throw new Exception("Unexpected output from CDuce verification: " + output); // Handle unexpected output
+}
+\end{minted}
+
+\newcommand*{\escape}[1]{\texttt{\textbackslash#1}}
+
+\paragraph{Funzionamento del metodo \textit{parseVerificationOutput}}  
+\begin{itemize}
+    \item \textbf{Verifica della validità dell'ontologia}: il metodo esamina l'output della verifica. Se l'output contiene la stringa \mintinline{shell}{"LOADED\nVALID ONTOLOGY\n"}, l'ontologia è considerata valida e il metodo restituisce \texttt{true}.
+    \item \textbf{Controllo di errori}: se l'output contiene \mintinline{shell}{"LOADED\nINVALID ONTOLOGY\n"} o un \mintinline{shell}{"SYNTAX ERROR"}, l'ontologia è considerata non valida e il metodo restituisce \mintinline{java}{false}.
+    \item \textbf{Gestione di output inaspettato}: se l'output non corrisponde a nessuno dei casi precedenti, viene lanciata un'eccezione, segnalando che l'output della verifica non è conforme alle aspettative.
+\end{itemize}
+
+Il metodo \mintinline{java}{parseTransformationOutput} analizza l'output della trasformazione dell'ontologia e restituisce l'ontologia trasformata se la trasformazione ha successo, altrimenti restituisce \mintinline{java}{null}.
+
+\begin{minted}[breaklines=true]{java}
+private Ontology parseTransformationOutput(String output) throws Exception {
+    if (output.contains("LOADED") && output.contains("FILE SAVED")) {
+        Ontology result = new Ontology();
+        result.loadXmlFromFile(dotenv.get("ONTOLOGY_OUTPUT_ABSOLUTE"));
+        return result;
+    } else if ((output.contains("LOADED") && output.contains("FAILED")) || output.contains("SYNTAX ERROR"))
+        return null; // Invalid ontology or transformation failure
+    else throw new Exception("Unexpected output from CDuce transformation: " + output);
+}
+\end{minted}
+
+\paragraph{Funzionamento del metodo \textit{parseTransformationOutput}}  
+\begin{itemize}
+    \item \textbf{Successo della trasformazione}: se l'output contiene sia\\ \mintinline{shell}{"LOADED"} che \mintinline{shell}{"FILE SAVED"}, si considera che la trasformazione sia andata a buon fine. L'ontologia trasformata viene quindi caricata dal file di output e restituita.
+    \item \textbf{Fallimento della trasformazione}: se l'output contiene \mintinline{shell}{"FAILED"} o un\\ \mintinline{shell}{"SYNTAX ERROR"}, si considera che la trasformazione sia fallita. In tal caso, il metodo restituisce \mintinline{java}{null}.
+    \item \textbf{Gestione di output inaspettato}: se l'output non corrisponde a nessuna delle condizioni precedenti, viene lanciata un'eccezione, segnalando che l'output della trasformazione non è conforme alle aspettative.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Strutture dati custom}
+
+Nel progetto sono state sviluppate diverse classi personalizzate per supportare le operazioni di trasformazione e validazione di file XML. Queste strutture dati forniscono un'interfaccia chiara e modulare per rappresentare ontologie, errori di trasformazione, modifiche a elementi XML e informazioni strutturali. Di seguito vengono descritte le classi che poi verranno utilizzate ampiamente in seguito.
+
+\subsection{Classe \textit{Ontology}} \label{sec:ontologyStructure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{./images/UML/ontology.png}
+    \caption{UML per Ontology}
+    \label{fig:dcd-ontologystructure}
+\end{figure}
+
+La classe \mintinline{java}{Ontology} rappresenta un'ontologia (in questo programma solamente la TBox, come specificato in precedenza), incapsulando i dati XML, il nome e l'estensione del file. Essa fornisce metodi per il caricamento e il salvataggio su file, oltre a funzionalità di validazione interna. In particolare:
+\begin{itemize}
+    \item Gestisce il caricamento e il salvataggio dei dati XML su file.
+    \item Verifica la validità dell'ontologia, assicurandosi che nome, estensione e contenuto XML siano presenti.
+    \item Fornisce un'interfaccia per accedere e modificare i dati XML associati all'ontologia.
+\end{itemize}
+
+\subsection{Classe \textit{ErrorInfo}}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{./images/UML/errorInfo.png}
+    \caption{UML per ErrorInfo}
+    \label{fig:dcd-errorinfo}
+\end{figure}
+
+La classe \mintinline{java}{ErrorInfo} modella un errore rilevato durante l'elaborazione XML, memorizzando le informazioni necessarie per la diagnosi. Ogni istanza contiene:
+\begin{itemize}
+    \item Le righe di inizio e fine in cui si è verificato l'errore.
+    \item Un messaggio descrittivo e i dettagli sull'elemento coinvolto.
+    \item Un metodo per ottenere una rappresentazione testuale dell'errore, utile per il logging o l'interfaccia utente.
+\end{itemize}
+
+\subsection{Classe \textit{EditedElement}}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.3\textwidth]{./images/UML/editedElement.png}
+    \caption{UML per EditedElement}
+    \label{fig:dcd-editedelement}
+\end{figure}
+
+La classe \mintinline{java}{EditedElement} rappresenta un elemento XML che è stato modificato nel corso dell'elaborazione. Incapsula:
+\begin{itemize}
+    \item Il valore aggiornato dell’elemento e il relativo identificativo univoco.
+    \item L'espressione XPath che individua la posizione dell’elemento nel documento XML.
+    \item Metodi per l’estrazione del cosiddetto "test XPath" a partire dall’ID, utile per operazioni di confronto o validazione.
+    \item Una rappresentazione testuale dell’elemento modificato.
+\end{itemize}
+
+\subsection{Classe \textit{CheckStructure}}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{./images/UML/checkStructure.png}
+    \caption{UML per CheckStructure}
+    \label{fig:dcd-checkstructure}
+\end{figure}
+
+La classe \mintinline{java}{CheckStructure} modella la struttura logica di un documento XML. Organizza e gestisce insiemi di informazioni strutturali come:
+\begin{itemize}
+    \item Liste di attributi, classi, namespace e componenti strutturali del documento.
+    \item Namespace predefiniti comunemente usati in ontologie RDF e OWL, facilitando l'integrazione con standard esistenti.
+    \item Metodi per configurare e interrogare la struttura logica del documento in fase di trasformazione o validazione.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Classe \textit{XMLFormatter}}
+La classe \mintinline{java}{XMLFormatter} fornisce funzionalità per la formattazione dei dati XML con un'indentazione strutturata e coerente. Supporta la formattazione sia a partire da file, sia direttamente da stringhe XML, ed è integrata con la struttura \mintinline{java}{Ontology} (si veda la Sezione~\ref{sec:ontologyStructure}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/UML/xmlFormatter.png}
+    \caption{UML per XMLFormatter}
+    \label{fig:dcd-xmlFormatter}
+\end{figure}
+
+Le principali funzionalità includono:
+\begin{itemize}
+    \item Rimozione degli spazi bianchi ridondanti e normalizzazione della struttura del documento.
+    \item Gestione corretta dei \textit{namespaces XML}.
+    \item Applicazione di uno stile uniforme di indentazione per migliorare la leggibilità e facilitare il confronto tra versioni.
+\end{itemize}
+
+Questa classe risulta particolarmente utile in fase di esportazione o visualizzazione delle ontologie, garantendo una presentazione chiara e conforme agli standard XML.
+
+\subsection{Metodo \textit{formatXML}}
+
+Il metodo \mintinline{java}{formatXML} formatta un file XML aggiungendo la giusta indentazione e restituendo l'XML formattato come stringa. Il parametro\\ \texttt{formatNamespacesOnNewLine} determina se gli spazi dei namespace debbano essere formattati su una nuova riga.
+
+\begin{minted}[breaklines=true]{java}
+public static String formatXML(String filePath, boolean formatNamespacesOnNewLine) throws Exception {
+    XMLFormatter.formatNamespacesOnNewLine = formatNamespacesOnNewLine;  // Set the formatting option
+    return formatXMLInner(filePath);  // Call the internal method to format the XML file
+}
+\end{minted}
+
+Il metodo interno \mintinline{java}{formatXMLInner} si occupa di caricare il file XML e verificarne l'esistenza. Se il file esiste, lo passa al metodo che si occupa della formattazione vera e propria.
+
+\begin{minted}[breaklines=true]{java}
+private static String formatXMLInner(String filePath) throws Exception {
+    File xmlFile = new File(filePath);
+
+    // Check if the file exists
+    if (!xmlFile.exists())
+        throw new IOException("XML file not found: " + filePath);  // Throw exception if file is not found
+
+    return formatXMLFromFile(xmlFile);  // Format the XML file
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Formattazione dell'XML}: il metodo \mintinline{java}{formatXML} imposta l'opzione per la formattazione dei namespace e poi chiama il metodo interno \mintinline{java}{formatXMLInner}, che effettua la formattazione vera e propria.
+    \item \textbf{Controllo dell'esistenza del file}: nel metodo \mintinline{java}{formatXMLInner}, viene prima verificata l'esistenza del file XML. Se il file non esiste, viene sollevata un'eccezione \mintinline{java}{IOException}.
+    \item \textbf{Restituzione dell'XML formattato}: una volta che il file è stato verificato, viene passato al metodo \mintinline{java}{formatXMLFromFile}, che esegue la formattazione dell'XML.
+\end{itemize}
+
+\subsection{Metodo \textit{formatXMLFromFile}}
+
+Il metodo \mintinline{java}{formatXMLFromFile} si occupa di formattare un file XML, restituendolo come una stringa ben indentata. Il metodo utilizza un \mintinline{java}{DocumentBuilder} per analizzare il file XML e ottenere un documento DOM (Document Object Model), che successivamente viene trasformato in una stringa con la corretta indentazione.
+
+\begin{minted}[breaklines=true]{java}
+private static String formatXMLFromFile(File xmlFile) throws Exception {
+    // Parse the XML file with namespace awareness
+    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+    factory.setNamespaceAware(true);  // Enable namespace awareness
+    factory.setValidating(false);     // Disable validation
+    factory.setIgnoringElementContentWhitespace(false);  // Preserve whitespace within elements
+
+    DocumentBuilder builder = factory.newDocumentBuilder();
+    try {
+        org.w3c.dom.Document document = builder.parse(xmlFile);  // Parse the XML file
+        document.getDocumentElement().normalize();
+
+        return transformDocumentToString(document);  // Transform the document into a formatted string
+    } catch (SAXParseException e) {
+        // Handle XML parsing errors and return details
+        throw new Exception("XML syntax error: " + e.getMessage() + " at line " + e.getLineNumber() + ", column "
+                + e.getColumnNumber(), e);
+    }
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Creazione del DocumentBuilder}: viene creato un \mintinline{java}{DocumentBuilderFactory} con il supporto per i namespace abilitato, la validazione disabilitata e la preservazione degli spazi bianchi all'interno degli elementi.
+    \item \textbf{Analisi del file XML}: il metodo utilizza il \mintinline{java}{DocumentBuilder} per analizzare il file XML. Se il file contiene errori di sintassi, viene sollevata un'eccezione \mintinline{java}{SAXParseException} con dettagli sull'errore (numero di riga e colonna).
+    \item \textbf{Restituzione dell'XML formattato}: dopo aver normalizzato il documento, il metodo chiama \mintinline{java}{transformDocumentToString} per trasformare il documento in una stringa ben formattata, pronta per essere restituita.
+\end{itemize}
+
+\subsection{Metodo \textit{formatOntology}}
+
+Il metodo \mintinline{java}{formatOntology} si occupa di formattare i dati XML contenuti in un oggetto di tipo \mintinline{java}{Ontology}, restituendo una nuova istanza dello stesso tipo con i dati riformattati secondo una configurazione specificata dall'utente.
+
+Il metodo accetta due parametri: l’ontologia da formattare e un valore booleano che stabilisce se i namespace XML debbano essere disposti su righe separate o mantenuti su un’unica riga. Questa scelta influisce esclusivamente sull’aspetto del documento XML risultante, senza modificarne il contenuto semantico.
+
+Una volta definita la configurazione desiderata, viene invocato un metodo interno che esegue la formattazione vera e propria. L’output finale è un nuovo oggetto che rappresenta l’ontologia con i dati XML riformattati in base alle preferenze espresse.
+
+Il metodo è utile per garantire una presentazione leggibile e coerente del contenuto XML, specialmente in contesti in cui la struttura del documento è rilevante per l'analisi o per il versionamento.
+
+\subsection{Metodo \textit{transformDocumentToString}}
+
+Questo metodo seguente converte un oggetto \mintinline{java}{Document} in una stringa XML formattata.
+
+\begin{minted}[breaklines=true]{java}
+private static String transformDocumentToString(Document document) throws Exception {
+    try {
+        removeEmptyTextNodes(document); // Removing empty XML nodes
+
+        TransformerFactory transformerFactory = TransformerFactory.newInstance();
+        Transformer transformer = transformerFactory.newTransformer();
+
+        // Clean formatting settings
+        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+        transformer.setOutputProperty(
+            "{http://xml.apache.org/xslt}indent-amount", "2");
+        transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "no");
+
+        StringWriter writer = new StringWriter();
+        StreamResult result = new StreamResult(writer);
+        DOMSource source = new DOMSource(document);
+        transformer.transform(source, result);
+
+        return finalFormatting(writer.toString());
+    } catch (Exception e) {
+        throw new Exception("Error transforming XML to string: " + e.getMessage(), e);
+    }
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item \textbf{Rimozione dei nodi vuoti}: prima della trasformazione, viene chiamato il metodo \mintinline{java}{removeEmptyTextNodes}, che rimuove eventuali nodi XML vuoti, migliorando la qualità del risultato finale.
+    \item \textbf{Creazione del trasformatore}: viene creato un oggetto \texttt{Transformer} utilizzando la fabbrica \mintinline{java}{TransformerFactory}. Il trasformatore è configurato per produrre un XML ben indentato e con la dichiarazione XML inclusa.
+    \item \textbf{Impostazioni di formattazione}: le impostazioni di formattazione vengono applicate utilizzando il metodo \mintinline{java}{setOutputProperty}:
+    \begin{itemize}
+        \item \mintinline{java}{OutputKeys.INDENT} è impostato su "yes" per abilitare l'indentazione.
+        \item \mintinline{java}{"{http://xml.apache.org/xslt}indent-amount"} è impostato su "2" per definire l'indentazione di 2 spazi.
+        \item \mintinline{java}{OutputKeys.OMIT_XML_DECLARATION} è impostato su "no" per includere la dichiarazione XML.
+    \end{itemize}
+    \item \textbf{Trasformazione del documento}: il trasformatore converte l'oggetto\\ \texttt{Document} in una stringa XML, che viene scritta in un \mintinline{java}{StringWriter} tramite un \mintinline{java}{StreamResult}.
+    \item \textbf{Formattazione finale}: dopo la trasformazione, viene chiamato il metodo\\ \mintinline{java}{finalFormatting} per applicare eventuali formattazioni finali, come la gestione di spazi bianchi e caratteri speciali.
+    \item \textbf{Gestione delle eccezioni}: in caso di errori durante il processo di trasformazione, viene lanciata un'eccezione con il messaggio di errore specifico.
+\end{itemize}
+
+\subsection{Metodi \textit{finalFormatting} e \textit{removeEmptyTextNodes}}
+
+Questi due metodi lavorano insieme per ottimizzare e pulire la formattazione di un documento XML. Il metodo \mintinline{java}{finalFormatting} applica una formattazione finale sulla stringa XML, mentre \mintinline{java}{removeEmptyTextNodes} rimuove i nodi di testo vuoti dal documento XML.
+
+\paragraph{Metodo \textit{finalFormatting}}
+
+Il metodo \mintinline{java}{finalFormatting} applica una formattazione finale sulla stringa XML. Esso rimuove gli attributi inutili, come quelli relativi ai namespace, e normalizza le interruzioni di linea.
+
+\begin{itemize}
+    \item \textbf{Rimozione e separazione dei namespace}: Se il flag\\ \mintinline{java}{formatNamespacesOnNewLine} è abilitato, i namespace vengono separati su nuove righe. Questo è utile per migliorare la leggibilità dell'XML quando ci sono molti namespace.
+    \item \textbf{Normalizzazione delle interruzioni di linea}: Il metodo sostituisce le interruzioni di linea del tipo \mintinline{java}{"\r\n"} con \mintinline{java}{"\n"} (line feed) per garantire che il file XML sia consistente su diverse piattaforme.
+\end{itemize}
+
+\paragraph{Metodo \textit{removeEmptyTextNodes}}
+
+Il metodo \mintinline{java}{removeEmptyTextNodes} rimuove i nodi di testo vuoti da un documento XML. Questo è utile per ripulire il documento da nodi non necessari che potrebbero essere generati durante la manipolazione del contenuto XML.
+
+\begin{itemize}
+    \item \textbf{Rimozione dei nodi di testo vuoti}: Il metodo attraversa ricorsivamente tutti i nodi figli del nodo passato come parametro e rimuove quelli che sono di tipo \mintinline{java}{TEXT_NODE} e che contengono solo spazi bianchi (vuoti).
+    \item \textbf{Ricorsione su nodi di tipo elemento}: Se un nodo è di tipo \mintinline{java}{ELEMENT_NODE}, il metodo viene chiamato ricorsivamente su di esso, permettendo la rimozione dei nodi vuoti in tutto l'albero XML.
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Classe \textit{XMLDiffChecker}}
+
+La classe \mintinline{java}{XMLDiffChecker} confronta due file XML o ontologie utilizzando \mintinline{java}{XMLUnit}\cite{xmlunit_core_2_10_0} e identifica le differenze tra di esse. Fornisce metodi per confrontare i file XML tramite i loro percorsi o oggetti ontologia e restituisce una lista di oggetti \mintinline{java}{EditedElement} che rappresentano le differenze rilevate.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/UML/xmlDiffChecker.png}
+    \caption{UML per XMLDiffChecker}
+    \label{fig:dcd-xmldiffchecker}
+\end{figure}
+
+\subsection{Metodo \textit{diff}}
+
+Il metodo \mintinline{java}{diff} confronta due sorgenti XML (file o stringhe) e identifica le differenze, restituendo una lista di oggetti \mintinline{java}{EditedElement} che rappresentano gli elementi modificati.
+
+\subsubsection{1. Inizializzazione e dichiarazione delle variabili}
+\begin{minted}[breaklines=true]{java}
+private static List<EditedElement> diff(Object inputSource, Object outputSource, String inputXMLPath)
+        throws Exception {
+    List<EditedElement> differences = new ArrayList<>();
+    Set<String> seenDifferences = new HashSet<>();
+    ...
+\end{minted}
+
+In questa sezione, vengono inizializzate due strutture dati:
+\begin{itemize}
+    \item \mintinline{java}{differences}: una lista che conterrà gli oggetti \mintinline{java}{EditedElement} che rappresentano gli elementi modificati nei due XML confrontati.
+    \item \mintinline{java}{seenDifferences}: un set utilizzato per tracciare gli ID degli elementi già aggiunti alla lista, evitando duplicazioni.
+\end{itemize}
+
+\subsubsection{2. Creazione del diff utilizzando \textit{DiffBuilder}}
+
+\begin{minted}[breaklines=true]{java}
+...
+Diff diff;
+try {
+    diff = DiffBuilder.compare(inputSource)
+            .withTest(outputSource)
+            .normalizeWhitespace()
+            .ignoreWhitespace()
+            .ignoreComments()
+            .ignoreElementContentWhitespace()
+            .withNodeMatcher(new DefaultNodeMatcher(ElementSelectors.byNameAndText))
+            .checkForSimilar()
+            .build();
+} catch (XMLUnitException e) {
+    if (e.getCause() instanceof org.xml.sax.SAXParseException) {
+        AppLogger.severe("The XML file is not well-formed: " + e.getCause().getMessage());
+        return null;
+    } else {
+        AppLogger.severe("XMLUnit error: " + e.getMessage());
+        throw new Exception("Error during XML comparison", e);
+    }
+}
+...
+\end{minted}
+
+Questa parte del codice crea un oggetto \mintinline{java}{Diff} utilizzando il costruttore\\ \mintinline{java}{DiffBuilder}. Le opzioni di configurazione applicate al confronto XML includono:
+
+\begin{itemize}
+    \item \mintinline{java}{normalizeWhitespace()}: normalizza gli spazi bianchi tra gli elementi XML, uniformando la formattazione.
+    \item \mintinline{java}{ignoreWhitespace()}: ignora tutte le differenze costituite unicamente da spazi bianchi.
+    \item \mintinline{java}{ignoreComments()}: esclude i commenti dal confronto, considerandoli irrilevanti.
+    \item \mintinline{java}{ignoreElementContentWhitespace()}: ignora gli spazi bianchi presenti all’interno degli elementi XML.
+    \item \mintinline{java}{withNodeMatcher()}: specifica una strategia di confronto che considera gli elementi in base al nome e al contenuto testuale, piuttosto che alla loro posizione nel documento.
+    \item \mintinline{java}{checkForSimilar()}: abilita il rilevamento di differenze considerate “simili”, ovvero differenze non strutturali ma di dettaglio.
+\end{itemize}
+
+Nel caso in cui si verifichi un'eccezione di tipo \mintinline{java}{XMLUnitException} durante il confronto, l'errore viene gestito tramite logging e, se necessario, rilanciato per la gestione a un livello superiore.
+
+\subsubsection{3. Lettura del contenuto XML}
+\begin{minted}[breaklines=true]{java}
+...
+String xmlContent;
+try (Reader inputDataStream = (inputXMLPath == null)
+        ? new StringReader((String) inputSource)
+        : new FileReader(inputXMLPath)) {
+    xmlContent = readAllLines(inputDataStream);
+} catch (IOException e) {
+    AppLogger.severe("Error reading XML data: " + e.getMessage());
+    throw new Exception("Error reading XML data", e);
+}
+...
+\end{minted}
+
+Questa sezione si occupa della lettura del contenuto XML, che può avvenire da un file oppure direttamente da una stringa. Il comportamento dipende dal valore del parametro \mintinline{java}{inputXMLPath}:
+
+\begin{itemize}
+    \item Se \mintinline{java}{inputXMLPath} è \mintinline{java}{null}, il contenuto XML viene letto dalla stringa specificata nel parametro \mintinline{java}{inputSource}, utilizzando un oggetto \mintinline{java}{StringReader}.
+    \item Se \mintinline{java}{inputXMLPath} non è \mintinline{java}{null}, il contenuto viene letto dal file indicato, tramite un oggetto \mintinline{java}{FileReader}.
+\end{itemize}
+
+In entrambi i casi, viene utilizzato un oggetto di tipo \mintinline{java}{Reader} per l'accesso ai dati XML.
+
+Nel caso in cui la lettura fallisca, viene sollevata un'eccezione di tipo \mintinline{java}{IOException}, che viene gestita localmente e rilanciata come nuova eccezione, eventualmente arricchita con un messaggio descrittivo.
+
+\subsubsection{4. Elaborazione delle differenze}
+\begin{minted}[breaklines=true]{java}
+...
+for (Difference difference : diff.getDifferences()) {
+    EditedElement editedElement = getEditedElement(xmlContent, difference);
+    if (editedElement != null && seenDifferences.add(editedElement.getId()))
+        differences.add(editedElement);
+}
+return differences;
+\end{minted}
+
+Una volta ottenuto l'oggetto \mintinline{java}{diff} che contiene le differenze tra le due sorgenti XML, il codice itera su ciascuna differenza. Per ogni differenza, viene chiamato il metodo \mintinline{java}{getEditedElement()} che estrae l'elemento modificato dal contenuto XML. Se l'elemento non è \mintinline{java}{null} e non è stato già aggiunto alla lista (verificato tramite \mintinline{java}{seenDifferences.add()}), l'elemento viene aggiunto alla lista \mintinline{java}{differences}.
+
+Infine, il metodo restituisce la lista \texttt{differences}, che contiene tutti gli elementi modificati tra le due sorgenti XML.
+
+\subsection{Metodo \textit{getEditedElement}}
+
+Il metodo \mintinline{java}{getEditedElement} ha il compito di estrarre un oggetto \mintinline{java}{EditedElement}, che rappresenta una singola differenza individuata durante il confronto tra due file XML. Tale oggetto raccoglie informazioni rilevanti come il contenuto modificato, i percorsi XPath di origine e confronto, nonché un contesto utile per identificare l'elemento interessato dalla modifica.
+
+\subsubsection{1. Inizializzazione e verifica dei dati di confronto}
+\begin{minted}[breaklines=true]{java}
+EditedElement editedElement = new EditedElement();
+Comparison comparison = difference.getComparison();
+
+if (comparison == null || comparison.getControlDetails() == null || comparison.getTestDetails() == null) {
+    AppLogger.severe("Comparison or control/test details are null.");
+    return editedElement;
+}
+...
+\end{minted}
+
+In questa prima fase viene creato un nuovo oggetto \mintinline{java}{EditedElement}, inizialmente vuoto. Il metodo recupera poi l'oggetto \mintinline{java}{Comparison} dalla differenza ricevuta. Qualora l'oggetto \mintinline{java}{Comparison} o i suoi dettagli di controllo e test fossero nulli, viene registrato un messaggio di errore e l'oggetto creato viene restituito immediatamente, senza ulteriori elaborazioni.
+
+\subsubsection{2. Estrazione del contenuto XML modificato}
+\begin{minted}[breaklines=true]{java}
+...
+String testBlock = comparison.getTestDetails().getValue() != null ? 
+    comparison.getTestDetails().getValue().toString() : "";
+editedElement.setData(testBlock);
+...
+\end{minted}
+
+Successivamente, il metodo estrae il contenuto dell’elemento dalla parte di test (ovvero la versione modificata). Se presente, il contenuto viene convertito in stringa e memorizzato all’interno dell’oggetto \mintinline{java}{EditedElement} tramite il metodo \mintinline{java}{setData}.
+
+\subsubsection{3. Costruzione di un identificatore contestuale}
+\begin{minted}[breaklines=true]{java}
+...
+String controlXPath = comparison.getControlDetails().getXPath();
+String testXPath = comparison.getTestDetails().getXPath();
+
+String context = "Class: " + getParentNodeName(comparison.getControlDetails().getTarget()) +
+        ", Property: " + getNodeName(comparison.getControlDetails().getTarget());
+
+editedElement.setId("Control XPath: " + controlXPath + 
+                    " => Test XPath: " + testXPath + 
+                    " | Context: " + context);
+...
+\end{minted}
+
+Il metodo procede con l’estrazione degli XPath relativi all’elemento nella sorgente di controllo e in quella di test. Viene poi generato un contesto descrittivo, che include il nome della classe e della proprietà dell’elemento. Tutte queste informazioni vengono combinate in un identificatore testuale, utile per tracciare e comprendere la natura della modifica.
+
+\subsubsection{4. Impostazione dell’XPath e restituzione del risultato}
+\begin{minted}[breaklines=true]{java}
+...
+editedElement.setXPath(controlXPath);
+return editedElement;
+\end{minted}
+
+Infine, viene salvato l'XPath di controllo come riferimento diretto all'elemento modificato. Il metodo termina restituendo l'oggetto \mintinline{java}{EditedElement}, ora popolato con tutte le informazioni utili per l'analisi della differenza XML.
+
+\subsection{Metodi \textit{getParentNodeName} e \textit{getNodeName}}
+
+Questi due metodi sono utilizzati per ottenere informazioni strutturali da nodi XML, sfruttando l’interfaccia \mintinline{java}{org.w3c.dom.Node} fornita dalla libreria DOM standard.
+
+\subsubsection{1. Metodo \textit{getParentNodeName}}
+
+Il metodo \mintinline{java}{getParentNodeName} ha il compito di determinare il nome del nodo genitore di un nodo XML dato in input. Il funzionamento avviene secondo i seguenti passi:
+
+\begin{itemize}
+    \item Verifica se l’oggetto ricevuto è effettivamente un’istanza di \mintinline{java}{org.w3c.dom.Node}.
+    \item In caso affermativo, recupera il nodo genitore tramite il metodo\\ \mintinline{java}{getParentNode()}.
+    \item Se il nodo genitore esiste, ne restituisce il nome tramite \mintinline{java}{getNodeName()}, altrimenti restituisce il valore predefinito \mintinline{java}{"Unknown"}.
+    \item Se l’oggetto passato non è valido, restituisce anch’esso \mintinline{java}{"Unknown"}.
+\end{itemize}
+
+\subsubsection{2. Metodo \textit{getNodeName}}
+
+Il metodo \mintinline{java}{getNodeName} si occupa invece di restituire direttamente il nome del nodo fornito come parametro. Il comportamento è il seguente:
+
+\begin{itemize}
+    \item Se l’oggetto è un’istanza valida di \mintinline{java}{org.w3c.dom.Node}, viene restituito il nome del nodo ottenuto tramite \mintinline{java}{getNodeName()}.
+    \item Se il nodo non è valido o non è del tipo atteso, viene restituito il valore predefinito \mintinline{java}{"Unknown"}.
+\end{itemize}
+
+\subsection{Metodi \textit{diffXmlFiles} e \textit{diffOntologies}}
+
+Questi due metodi hanno lo scopo di confrontare due sorgenti di dati XML (che possono essere file o rappresentazioni interne di ontologie) e di identificare le differenze strutturali e contenutistiche tra di esse. Entrambi restituiscono una lista di oggetti \mintinline{java}{EditedElement} che rappresentano le modifiche rilevate.
+
+\subsubsection{1. Metodo \textit{diffXmlFiles}}
+
+Il metodo \texttt{diffXmlFiles} si occupa del confronto tra due file XML, identificati tramite i rispettivi percorsi nel file system. Il processo si articola come segue:
+
+\begin{itemize}
+  \item Viene verificata l'esistenza fisica dei due file. Se uno dei due non è presente, viene sollevata un'eccezione di tipo \mintinline{java}{IOException}.
+  \item In caso positivo, i file vengono convertiti in flussi di input (tipicamente tramite \mintinline{java}{StreamSource}) e passati al metodo di confronto principale.
+  \item Eventuali errori che si verificano durante il confronto vengono registrati tramite un sistema di logging e rilanciati come eccezioni, garantendo una gestione robusta degli errori.
+\end{itemize}
+
+\subsubsection{2. Metodo \textit{diffOntologies}}
+
+Il metodo\mintinline{java}{diffOntologies} si concentra sul confronto tra due oggetti di tipo \texttt{Ontology}. In particolare:
+
+\begin{itemize}
+  \item Si verifica che nessuno dei due oggetti ontologia sia nullo. In caso contrario, viene lanciata un'eccezione di tipo \mintinline{java}{IllegalArgumentException}.
+  \item I dati XML contenuti nelle due ontologie vengono estratti e utilizzati come input per il metodo di confronto.
+  \item Le differenze rilevate vengono restituite sotto forma di lista di oggetti\\ \texttt{EditedElement}.
+\end{itemize}
+
+\paragraph{Considerazioni generali}
+
+Entrambi i metodi condividono la stessa logica di confronto, centralizzata nel metodo \mintinline{java}{diff}, ma differiscono per il tipo di sorgente analizzata: file XML esterni nel primo caso, strutture dati interne (ontologie) nel secondo. Questo approccio modulare consente di riutilizzare il meccanismo di confronto indipendentemente dal formato della sorgente, garantendo coerenza nei risultati e flessibilità nell'utilizzo.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Gestione degli errori XML}
+
+La classe \mintinline{java}{XMLErrorReporter} implementa l'interfaccia \mintinline{java}{IXMLErrorReporter} e si occupa di generare informazioni sugli errori a partire da una lista di elementi XML modificati. Essa esegue il parsing di ciascun elemento modificato ed estrae le informazioni di linea rilevanti dall'XPath associato.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/UML/xmlErrorReporter.png}
+    \caption{UML per XMLErrorReporter}
+    \label{fig:dcd-xmlerrorreporter}
+\end{figure}
+
+\subsection{Campo \textit{IGNORE\_OUTER\_NODES}}
+
+Il campo booleano \mintinline{java}{IGNORE_OUTER_NODES} regola il comportamento del sistema durante l'analisi delle differenze tra elementi XML, in particolare in presenza di elementi annidati. Se impostato a \mintinline{java}{true}, il sistema ignora i nodi esterni nel momento in cui viene individuato un errore, concentrandosi esclusivamente sul nodo più interno rilevante.
+
+Questa impostazione è particolarmente utile nel contesto delle ontologie, dove elementi duplicati o nidificati possono introdurre ambiguità durante il confronto. Ignorando i nodi esterni, si evita di attribuire erroneamente la modifica a una struttura di livello superiore che potrebbe non essere strutturalmente significativa.
+
+\paragraph{Esempio}
+
+Si consideri il seguente frammento XML:
+
+\begin{minted}[breaklines=true]{xml}
+<owl:Class rdf:about="http://www.persone#Individuo"> <!-- Nodo A -->
+    <owl:Class rdf:about="http://www.persone#Individuo"> <!-- Nodo B -->
+        <rdfs:label xml:lang="it">Ind</rdfs:label>
+    </owl:Class>
+</owl:Class>
+\end{minted}
+
+Nel caso in cui venga rilevata una differenza in questo blocco:
+
+\begin{itemize}
+  \item Se \mintinline{java}{IGNORE_OUTER_NODES} è impostato su \mintinline{java}{false}, l'errore sarà attribuito al nodo più esterno (Nodo A).
+  \item Se invece è impostato su \mintinline{java}{true}, l'analisi ignorerà il nodo esterno e considererà come rilevante solo il nodo più interno (Nodo B), che rappresenta il punto più preciso della modifica.
+\end{itemize}
+
+\subsection{Metodo \textit{generateErrorInfo}}
+
+Il metodo \mintinline{java}{generateErrorInfo} riceve una lista di elementi modificati \mintinline{java}{EditedElement} e genera una lista di informazioni sugli errori \mintinline{java}{ErrorInfo}. Utilizza il parsing XPath per ottenere i numeri di riga per gli errori e crea gli oggetti \mintinline{java}{ErrorInfo} di conseguenza.
+
+Il metodo ignora gli errori con XPath \mintinline{java}{"/RDF[1]"} poiché sono considerati errori fittizi, e ignora anche i nodi esterni se l'opzione \mintinline{java}{IGNORE_OUTER_NODES} è abilitata.
+
+\begin{minted}[breaklines=true]{java}
+@Override
+public List<ErrorInfo> generateErrorInfo(List<EditedElement> editedElements) {
+    List<ErrorInfo> errorInfos = new ArrayList<>();
+
+    for (EditedElement editedElement : editedElements) {
+        // Ignore /RDF[1] because it's a useless error (tells there are errors in the XML)
+        if (editedElement.getXPath() == null || editedElement.getXPath().equals("/RDF[1]"))
+            continue;
+
+        // Ignores external nodes (useless)
+        if (editedElement.getXPath().equals(editedElement.getTestPath()) && IGNORE_OUTER_NODES)
+            continue;
+
+        MyPair<Integer, Integer> lines = xPathCustomParser.getInfoFromXPath(editedElement.getXPath());
+        if (lines != null && lines.getFirst() != -1 && lines.getSecond() != -1) {
+            ErrorInfo errorInfo = new ErrorInfo(
+                    lines.getFirst(),
+                    lines.getSecond(),
+                    editedElement.getData(),
+                    editedElement.getId());
+            errorInfos.add(errorInfo);
+        }
+    }
+    return errorInfos;
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo riceve una lista di oggetti \mintinline{java}{EditedElement} che rappresentano le differenze tra due file XML od ontologie.
+    \item Gli errori con XPath \mintinline{java}{"/RDF[1]"} vengono ignorati, poiché sono considerati errori generali senza significato specifico.
+    \item Vengono ignorati anche i nodi esterni se l'opzione \mintinline{java}{IGNORE_OUTER_NODES} è abilitata e se l'XPath di controllo coincide con l'XPath di test (poiché in quest'ultimo caso il nodo non presenta effettivamente un errore).
+    \item Utilizza \mintinline{java}{xPathCustomParser.getInfoFromXPath} per ottenere i numeri di riga (prima e seconda colonna) dall'XPath associato all'elemento modificato.
+    \item Se i numeri di riga sono validi, viene creato un oggetto \mintinline{java}{ErrorInfo} che include il numero di riga, il dato modificato e l'ID dell'elemento.
+    \item Gli oggetti \mintinline{java}{ErrorInfo} vengono aggiunti alla lista \mintinline{java}{errorInfos}.
+    \item La lista finale di informazioni sugli errori viene restituita.
+\end{itemize}
+
+\paragraph{Nota finale}
+
+Si osservi che il metodo descritto in precedenza è progettato per funzionare correttamente esclusivamente nei casi in cui vi sia una \textbf{rimozione} di elementi da un file XML. In scenari in cui invece si verifichi un'\textbf{aggiunta} di elementi, il comportamento del metodo potrebbe non essere quello desiderato.
+
+Tuttavia, l'estensione del metodo per supportare anche le aggiunte risulterebbe relativamente semplice: sarebbe sufficiente introdurre un controllo bidirezionale tra gli XPath di controllo e di test, verificando dapprima la presenza di elementi rimossi in un verso, e successivamente la presenza di elementi aggiunti nell’altro.
+
+Per gli obiettivi specifici di questa applicazione, tale estensione non è stata ritenuta necessaria.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Parser XPath personalizzato}
+
+La classe \mintinline{java}{XPathCustomParser} fornisce un metodo per analizzare una stringa XML e ottenere i numeri di riga di inizio e fine associati a un determinato XPath.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/UML/xPathCustomParser.png}
+    \caption{UML per XPathCustomParser}
+    \label{fig:dcd-xpathcustomparser}
+\end{figure}
+
+\subsection{Classe \textit{LineData}}
+
+La classe \mintinline{java}{LineData} rappresenta i dati di linea per un elemento XML. Contiene il nome del tag e i numeri di riga di inizio e fine dell'elemento.
+
+\begin{minted}[breaklines=true]{java}
+private record LineData(String tagName, int beginLineNumber, int endLineNumber) {
+    private LineData {
+    }
+
+    @Override
+    public String toString() {
+        return String.format("%s, %d, %d", tagName, beginLineNumber, endLineNumber);
+    }
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item La classe \mintinline{java}{LineData} è una \textit{record class} di Java, che consente la dichiarazione concisa di classi immutabili.
+    \item Contiene tre proprietà: \mintinline{java}{tagName} (il nome del tag XML), \mintinline{java}{beginLineNumber} (il numero di riga di inizio dell'elemento) e \mintinline{java}{endLineNumber} (il numero di riga di fine).
+    \item Il costruttore è implicitamente fornito dalla \textit{record class} e serve a inizializzare questi tre valori.
+    \item Il metodo \mintinline{java}{toString} restituisce una rappresentazione in formato stringa dei dati contenuti nella classe, presentando il nome del tag e i numeri di riga di inizio e fine.
+\end{itemize}
+
+\subsection{Metodo \textit{parse}}
+
+Il metodo \mintinline{java}{parse} utilizza un parser SAX per analizzare i dati XML e restituire una mappa che associa ogni XPath al relativo \mintinline{java}{LineData}. Il \mintinline{java}{LineData} contiene i numeri di riga di inizio e fine per ogni elemento XML analizzato.
+
+\begin{minted}[breaklines=true]{java}
+private static Map<String, LineData> parse(String xmlData) {
+    try {
+        SAXParserFactory factory = SAXParserFactory.newInstance();
+        SAXParser saxParser = factory.newSAXParser();
+        SAXHandler handler = new SAXHandler();
+        saxParser.parse(new InputSource(new StringReader(xmlData)), handler);
+        return handler.getElements();
+    } catch (Exception e) {
+        AppLogger.severe(e.getMessage());
+        return Collections.emptyMap();
+    }
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo crea un'istanza di \mintinline{java}{SAXParserFactory} utilizzando \mintinline{java}{newInstance()}.
+    \item Viene quindi creato un \mintinline{java}{SAXParser} tramite \mintinline{java}{factory.newSAXParser()}.
+    \item Un oggetto \mintinline{java}{SAXHandler} viene creato per gestire l'analisi dei dati XML e per raccogliere le informazioni sugli XPath.
+    \item Il metodo \mintinline{java}{saxParser.parse} esegue il parsing dell'XML, passando i dati XML (convertiti in un \mintinline{java}{StringReader}) e il \mintinline{java}{SAXHandler}.
+    \item Al termine del parsing, il metodo restituisce una mappa ottenuta tramite\\ \mintinline{java}{handler.getElements()}, che associa ogni XPath a un oggetto \mintinline{java}{LineData}.
+    \item Se si verifica un'eccezione, viene registrato un errore tramite\\ \mintinline{java}{AppLogger.severe(e.getMessage())} e il metodo restituisce una mappa vuota\\\mintinline{java}{Collections.emptyMap()}.
+\end{itemize}
+
+\subsection{Metodo \textit{getInfoFromXPath}}
+
+Il metodo \mintinline{java}{getInfoFromXPath} prende un XPath e restituisce un oggetto \mintinline{java}{MyPair} contenente i numeri di riga di inizio e fine associati a quell'XPath. Se l'XPath non è presente, restituisce \mintinline{java}{(-1, -1)}.
+
+\begin{minted}[breaklines=true]{java}
+@Override
+public MyPair<Integer, Integer> getInfoFromXPath(String xPath) {
+    // Getting the xPath cut if there are any ignorable xPath levels
+    final String key = getCutPath(xPath);
+    LineData lineData = key.isEmpty() ? null : lines.get(key);
+
+    if (lineData == null)
+        return new MyPair<>(-1, -1); // Default value when XPath is not found
+    return new MyPair<>(lineData.beginLineNumber, lineData.endLineNumber);
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo prende un XPath come parametro e lo utilizza per ottenere un "cut" del percorso (inclusi eventuali livelli ignorabili) tramite il metodo\\ \mintinline{java}{getCutPath(xPath)}.
+    \item Questo percorso "tagliato" viene usato per cercare il relativo oggetto \mintinline{java}{LineData} nella mappa \mintinline{java}{lines}.
+    \item Se il \mintinline{java}{LineData} non è trovato (ovvero, se il percorso è vuoto o non esiste nella mappa), il metodo restituisce \mintinline{java}{(-1, -1)} come valore predefinito, indicando che non sono stati trovati numeri di riga associati all'XPath.
+    \item Se l'XPath viene trovato, il metodo restituisce un oggetto \mintinline{java}{MyPair} contenente i numeri di riga di inizio e fine, estratti dal \mintinline{java}{LineData}.
+\end{itemize}
+
+\subsection{Metodo \textit{getAllInfo}}
+
+Il metodo \mintinline{java}{getAllInfo} restituisce una mappa che associa ogni XPath ai suoi numeri di riga di inizio e fine. Se i dati non sono disponibili, restituisce una mappa vuota.
+
+\begin{minted}[breaklines=true]{java}
+public Map<String, MyPair<Integer, Integer>> getAllInfo() {
+    if (lines == null)
+        return Collections.emptyMap(); // Return an empty map if lines is null
+
+    Map<String, MyPair<Integer, Integer>> info = new HashMap<>();
+    lines.forEach((key, value) ->
+            info.put(key, new MyPair<>(value.beginLineNumber, value.endLineNumber)));
+    return info;
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo verifica se la mappa \mintinline{java}{lines} è nulla. Se lo è, restituisce una mappa vuota, indicata da \mintinline{java}{Collections.emptyMap()}.
+    \item Se \mintinline{java}{lines} contiene dati, il metodo crea una nuova mappa \mintinline{java}{info}.
+    \item Per ogni coppia chiave-valore presente in \mintinline{java}{lines}, il metodo inserisce nella mappa \mintinline{java}{info} una nuova coppia, dove la chiave è l'XPath e il valore è un oggetto \mintinline{java}{MyPair} contenente i numeri di riga di inizio e fine.
+    \item Infine, la mappa \mintinline{java}{info} viene restituita.
+\end{itemize}
+
+\subsection{Metodo \textit{getCutPath}}
+
+Il metodo \mintinline{java}{getCutPath} ha il compito di estrarre la porzione valida di una stringa in formato XPath-like, interrompendo l'elaborazione non appena viene incontrato un segmento non conforme. Questo approccio risulta utile poiché, in molti casi, gli XPath contengono componenti superflue rispetto all'analisi che si desidera effettuare.  
+
+Un segmento è considerato valido se rispetta il pattern \texttt{something[n]}, dove\\ \texttt{something} rappresenta una parola (ovvero una sequenza di caratteri alfabetici) e \texttt{n} un numero intero. 
+
+\begin{minted}[breaklines=true]{java}
+private static String getCutPath(String xPath) {
+    String regex = "^[a-zA-Z]+\\[\\d+]$";
+    String[] parts = xPath.split("/+");
+
+    StringBuilder stringBuilder = new StringBuilder();
+
+    for (String part : parts) {
+        if (part.isEmpty()) continue; // Skip empty parts
+        if (part.matches(regex)) {
+            stringBuilder.append("/"); // Maintain the XPath-like structure
+            stringBuilder.append(part);
+        } else
+            break; // Stop at the first invalid part
+    }
+
+    return stringBuilder.toString();
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo prende in ingresso una stringa XPath-like, rappresentata da \mintinline{java}{xPath}.
+    \item Utilizza una espressione regolare \mintinline{java}{"^[a-zA-Z]+\\[\\d+]\$"} per verificare la validità di ciascun segmento dell'XPath.
+    \item La stringa \mintinline{java}{xPath} viene suddivisa in segmenti utilizzando il carattere \mintinline{java}{"/"} come delimitatore.
+    \item Per ogni segmento, il metodo verifica se è valido secondo il pattern definito dall'espressione regolare.
+    \item I segmenti validi vengono aggiunti a un oggetto \mintinline{java}{StringBuilder}, che mantiene la struttura dell'XPath.
+    \item Non appena viene incontrato un segmento non valido, il ciclo si interrompe e il metodo restituisce la parte valida dell'XPath fino a quel punto.
+\end{itemize}
+
+\subsection{Classe \textit{SAXHandler}}
+
+La classe \mintinline{java}{SAXHandler} estende \mintinline{java}{DefaultHandler} e si occupa di processare il contenuto di un documento XML durante la sua lettura tramite il parser SAX. Essa tiene traccia degli elementi XML, registrando i loro XPath e i numeri di riga di inizio e fine. Utilizza uno stack per gestire la gerarchia degli elementi, permettendo di costruire e memorizzare dinamicamente gli XPath. Inoltre, grazie alla combinazione di un \texttt{Map} per i contatori degli elementi e uno per le righe di inizio, la classe può identificare con precisione la posizione di ciascun elemento nel documento.
+
+\paragraph{Funzionamento}
+La classe \mintinline{java}{SAXHandler} è progettata per raccogliere informazioni sugli elementi di un documento XML durante l'analisi. Quando il parser incontra un nuovo elemento, la funzione \mintinline{java}{startElement} viene chiamata e costruisce l'XPath relativo a quell'elemento. L'XPath è costruito utilizzando il percorso del genitore, memorizzato in uno stack, e aggiungendo un indice numerico per ogni occorrenza dello stesso tag sotto lo stesso elemento genitore. Al termine di un elemento, la funzione \mintinline{java}{endElement} registra il numero di riga di inizio e di fine dell'elemento, e memorizza tutte queste informazioni in un \texttt{Map} associando a ogni XPath il nome del tag e le righe di inizio e fine. Questo processo consente di tracciare con precisione la posizione di ogni elemento nel documento XML, risultando utile per operazioni di analisi, estrazione e manipolazione del contenuto XML.
+
+\paragraph{Struttura del Codice}
+Il codice della classe è suddiviso in più metodi, ciascuno con una responsabilità specifica. Qui sotto sono mostrati i principali blocchi del codice:
+
+\begin{itemize}
+  \item \textbf{Dichiarazione delle variabili:} vengono inizializzati un \texttt{Map} per memorizzare i dati degli elementi, uno stack per gestire la gerarchia degli elementi XML e altre mappe per contare e tracciare le righe di inizio e fine.
+  \begin{minted}[breaklines=true]{java}
+private final Map<String, LineData> elements = new HashMap<>();
+private final Deque<String> pathStack = new ArrayDeque<>();
+private final Map<String, Map<String, Integer>> elementCount = new HashMap<>();
+private final Map<String, Integer> startLineMap = new HashMap<>();
+private Locator locator;
+  \end{minted}
+
+  \item \textbf{Metodo \textit{setDocumentLocator}:} il metodo \texttt{setDocumentLocator} imposta il locator, che fornisce il numero di riga del documento XML corrente.
+  \begin{minted}[breaklines=true]{java}
+@Override
+public void setDocumentLocator(Locator locator) {
+    this.locator = locator;
+}
+  \end{minted}
+
+  \item \textbf{Metodo \textit{startElement}:} questo metodo viene chiamato quando inizia un nuovo elemento. Costruisce l'XPath relativo all'elemento corrente e registra la riga di inizio.
+  \begin{minted}[breaklines=true]{java}
+@Override
+public void startElement(String uri, String localName, String qName, Attributes attributes) {
+    String tagName = stripNamespace(qName);
+    int lineNumber = locator.getLineNumber();
+
+    String parentXPath = pathStack.isEmpty() ? "" : pathStack.peek();
+    if (!elementCount.containsKey(parentXPath))
+        elementCount.put(parentXPath, new HashMap<>());
+
+    Map<String, Integer> currentCounts = elementCount.get(parentXPath);
+    int index = currentCounts.getOrDefault(tagName, 0) + 1;
+    currentCounts.put(tagName, index);
+
+    String xPath = String.format("%s/%s[%d]", parentXPath, tagName, index);
+    pathStack.push(xPath);
+    startLineMap.put(xPath, lineNumber);
+}
+  \end{minted}
+
+  In dettaglio, il metodo:
+\begin{itemize}
+  \item estrae il nome del tag corrente, rimuovendo eventuali namespace;
+  \item ottiene il numero di riga corrente tramite il localizzatore SAX;
+  \item recupera l’XPath del nodo padre dallo stack (oppure una stringa vuota se lo stack è vuoto, cioè all’inizio del documento);
+  \item aggiorna un contatore degli elementi figli, mantenuto per ogni nodo padre, per assegnare un indice univoco a ciascun figlio con lo stesso nome;
+  \item costruisce l’XPath dell’elemento corrente nel formato \texttt{.../nomeTag[n]}, dove \texttt{n} è l’indice calcolato;
+  \item inserisce il nuovo XPath nello stack per tracciare la gerarchia;
+  \item mappa l’XPath costruito alla riga di inizio, salvandolo in \mintinline{java}{startLineMap}.
+\end{itemize}
+
+  \item \textbf{Metodo \textit{endElement}:} quando un elemento termina, questo metodo viene invocato per registrare le informazioni relative all'elemento, come le righe d'inizio e di fine.
+  \begin{minted}[breaklines=true]{java}
+@Override
+public void endElement(String uri, String localName, String qName) {
+    String tagName = stripNamespace(qName);
+    String xPath = pathStack.pop();
+    int startLine = startLineMap.getOrDefault(xPath, -1);
+    int endLine = locator.getLineNumber();
+
+    elements.put(xPath, new LineData(tagName, startLine, endLine));
+}
+  \end{minted}
+
+  \item \textbf{Metodo \textit{stripNamespace}:} questo metodo estrae il nome effettivo del tag da una stringa \texttt{qName} che può includere un namespace, tipicamente separato dal carattere \texttt{:}. Se presente, viene restituita solo la parte successiva al separatore, eliminando il prefisso del namespace; altrimenti, viene restituita l'intera stringa.
+
+\begin{minted}[breaklines=true]{java}
+private String stripNamespace(String qName) {
+    return qName.contains(":") ? qName.substring(qName.indexOf(":") + 1) : qName;
+}
+\end{minted}
+
+\item \textbf{Metodo \textit{getElements}:} questo metodo restituisce la mappa \mintinline{java}{elements}, che contiene le informazioni raccolte su ciascun elemento XML analizzato. Per ogni XPath completo, viene fornita una struttura \mintinline{java}{LineData} che include le righe di inizio e fine dell'elemento nel documento sorgente.
+
+\begin{minted}[breaklines=true]{java}
+public Map<String, LineData> getElements() {
+    return elements;
+}
+\end{minted}
+
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section[Classe \textit{Middleware}]{Classe \texttt{Middleware}}
+La classe \mintinline{java}{Middleware} funge da intermediario per il processo di gestione delle ontologie, mantenendo uno stato globale e facilitando le interazioni tra diversi componenti.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/UML/middleware.png}
+    \caption{UML per Middleware}
+    \label{fig:dcd-middleware}
+\end{figure}
+
+\subsection{Singleton pattern}
+
+Il \textit{Singleton Pattern} è un modello di progettazione che garantisce che una classe abbia una sola istanza, fornendo un punto di accesso globale a questa istanza. Nella classe \mintinline{java}{Middleware}, il costruttore è privato per impedire la creazione di istanze multiple. L'istanza della classe viene gestita tramite il metodo statico \mintinline{java}{getInstance()}, che verifica se l'istanza esiste già. Se non esiste, crea una nuova istanza, altrimenti restituisce quella già esistente, assicurando così che venga utilizzata una sola istanza durante l'esecuzione del programma.
+
+Inoltre, è presente un altro metodo, \mintinline{java}{resetInstance()}, che consente di resettare l'istanza della classe, eliminando l'istanza corrente e ricreando gli oggetti necessari, come \texttt{checkStructure}, \texttt{ontologyInput}, e \texttt{ontologyOutput}, oltre a chiudere il logger \texttt{AppLogger}. Questo metodo è utile per scenari in cui è necessario riavviare il ciclo di vita dell'istanza del singleton.
+
+
+
+\subsection{Metodo \textit{getErrors()}}
+
+Questo metodo confronta le ontologie di input e output per identificare eventuali differenze. Se vengono rilevate discrepanze, viene generato un oggetto \mintinline{java}{ErrorInfo} per ciascun elemento non corrispondente.
+
+\begin{minted}[breaklines=true]{java}
+public static List<ErrorInfo> getErrors() throws Exception {
+    if (Middleware.ontologyInput == null || 
+            Middleware.ontologyOutput == null || Middleware.ontologyInput.isEmpty() || 
+            Middleware.ontologyOutput.isEmpty()) {
+        return Collections.emptyList();
+    }
+
+    Ontology ontologyInput = XMLFormatter.formatOntology(Middleware.ontologyInput);
+    Ontology ontologyOutput = XMLFormatter.formatOntology(Middleware.ontologyOutput);
+
+    XMLDiffChecker xmlDiffChecker = new XMLDiffChecker();
+    List<EditedElement> differences = xmlDiffChecker.diffOntologies(ontologyInput, ontologyOutput);
+
+    if (differences.isEmpty())
+        return Collections.emptyList();
+
+    XMLErrorReporter reporter = new XMLErrorReporter(Middleware.ontologyInput.getXmlData());
+    return reporter.generateErrorInfo(differences);
+}
+\end{minted}
+
+\paragraph{Funzionamento}
+\begin{itemize}
+    \item Il metodo verifica che entrambe le ontologie, \texttt{ontologyInput} e\\ \texttt{ontologyOutput}, siano non nulle e non vuote. In caso contrario, restituisce una lista vuota.
+    \item Le ontologie di input e output vengono formattate utilizzando il metodo\\ \texttt{XMLFormatter.formatOntology}, che prepara i dati per il confronto.
+    \item Viene creato un oggetto \texttt{XMLDiffChecker}, che utilizza il metodo\\ \texttt{diffOntologies} per confrontare le due ontologie e individuare le differenze.
+    \item Se non vengono trovate differenze, il metodo restituisce una lista vuota.
+    \item Se vengono rilevate delle differenze, un oggetto \texttt{XMLErrorReporter} viene creato per generare una lista di oggetti \texttt{ErrorInfo}, che descrivono gli errori trovati durante il confronto tra le ontologie.
+\end{itemize}
+
+\subsection{Metodi \textit{verifyOntology()} e \textit{transformOntology()}}
+
+I metodi \mintinline{java}{verifyOntology()} e \mintinline{java}{transformOntology()} si occupano rispettivamente della verifica e della trasformazione dell'ontologia di input. Entrambi i metodi utilizzano il \mintinline{java}{CDuceCommandExecutor} per eseguire le operazioni richieste.
+
+Il metodo \mintinline{java}{verifyOntology()} verifica la validità dell'ontologia di input. Se l'ontologia è vuota, il metodo restituisce \mintinline{java}{false} e registra un errore nel logger. Se l'ontologia è valida, il metodo chiama il metodo \mintinline{java}{verifyOntology()} del \mintinline{java}{CDuceCommandExecutor}, che restituisce \mintinline{java}{true} in caso di successo.
+
+Il metodo \mintinline{java}{transformOntology()} esegue la trasformazione dell'ontologia di input. Se la trasformazione ha successo, l'ontologia di output viene aggiornata con i dati trasformati. Viene anche impostato il nome e l'estensione dell'ontologia di output in base a quelli dell'ontologia di input.
+
+\paragraph{Codice del Metodo \textit{verifyOntology()}}
+\noindent
+\begin{minted}[breaklines=true]{java}
+public boolean verifyOntology() throws Exception {
+    CDuceCommandExecutor executor = new CDuceCommandExecutor();
+    if (ontologyInput.isEmpty()) {
+        AppLogger.severe("Middleware: verifyOntology: ontology is empty");
+        return false;
+    }
+    return executor.verifyOntology(ontologyInput);
+}
+\end{minted}
+
+\paragraph{Codice del Metodo \textit{transformOntology()}}
+\noindent
+\begin{minted}[breaklines=true]{java}
+public boolean transformOntology() throws Exception {
+    CDuceCommandExecutor executor = new CDuceCommandExecutor();
+    Ontology content = executor.transformOntology(ontologyInput);
+    if (content == null)
+        return false;
+
+    ontologyOutput.setXmlData(content.getXmlData());
+    ontologyOutput.setOntologyName(ontologyInput.getOntologyName());
+    ontologyOutput.setOntologyExtension(ontologyInput
+        .getOntologyExtension());
+    return true;
+}
+\end{minted}
+
+\subsection{Getter e setter}
+
+La classe \mintinline{java}{Middleware} fornisce una serie di metodi \mintinline{java}{getter} e \mintinline{java}{setter} progettati per gestire i diversi componenti strutturali dell'ontologia, tra cui namespace, struttura interna, classi e attributi. Questi metodi permettono di accedere e modificare i dati necessari per la verifica e la trasformazione dell'ontologia.
+
+In particolare, i metodi \mintinline{java}{getNamespaces()} e \mintinline{java}{setNamespaces()} consentono rispettivamente di ottenere e impostare la lista dei namespace associati all'ontologia. Il metodo di impostazione applica un filtraggio e una normalizzazione dei namespace, garantendo che siano conformi ai criteri attesi dal sistema, rimuovendo elementi vuoti o ridondanti e assicurando la presenza di un separatore standard.
+
+Oltre ai metodi relativi ai namespace, la classe espone metodi analoghi anche per la gestione delle informazioni contenute nella struttura dell'ontologia (ad esempio classi e attributi), nonché per accedere e modificare direttamente l’oggetto \mintinline{java}{Ontology}, tramite metodi \mintinline{java}{getOntologyInput()}, \mintinline{java}{setOntologyInput()}, \mintinline{java}{getOntologyOutput()} e\\ \mintinline{java}{setOntologyOutput()}. Questi metodi facilitano il passaggio dei dati tra le diverse fasi di elaborazione, mantenendo separata la logica del middleware dalla rappresentazione concreta dell'ontologia.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\section{Interfaccia grafica per la gestione delle ontologie}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{./images/UML/interface.png}
+    \caption{UML per i controller dell'Interfaccia}
+    \label{fig:dcd-interface}
+\end{figure}
+
+L'applicazione dispone di un'interfaccia grafica strutturata in più finestre e sezioni, realizzata tramite il framework FXML\cite{openjfx_javafx_controls_17_0_2}. Ogni componente dell'interfaccia è progettato per supportare in modo efficace la visualizzazione, la modifica e la verifica delle ontologie, offrendo un'esperienza utente intuitiva e coerente.\\
+L'icona rappresentativa dell'applicazione è riportata in Figura~\ref{fig:app_icon}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{./images/app_icon.png}
+    \caption{Icona dell'applicazione}
+    \label{fig:app_icon}
+\end{figure}
+
+\subsection{Finestra principale}
+La finestra principale dell'applicazione adotta un'interfaccia a schede, implementata tramite il componente \mintinline{java}{TabPane}, che consente una navigazione intuitiva tra le diverse funzionalità offerte. Ogni scheda rappresenta una sezione funzionale specifica, progettata per supportare l’utente durante l’intero processo di gestione delle ontologie. Le principali sezioni includono:
+
+\begin{itemize}
+    \item \textbf{\mintinline{java}{NamespacesHandler}}: consente la gestione dei namespace associati all'ontologia. L’utente può aggiungere, rimuovere e salvare i namespace in formato JSON.
+    
+    \item \textbf{\mintinline{java}{StructureHandler}}: permette la modifica della struttura dell'ontologia, inclusi classi e attributi. Anche in questo caso, la struttura può essere esportata in formato JSON.
+    
+    \item \textbf{\mintinline{java}{LoadVerify}}: offre funzionalità per il caricamento di file di ontologia, la loro visualizzazione, la verifica formale e la correzione automatica di eventuali problemi rilevati.
+    
+    \item \textbf{\mintinline{java}{SaveOntology}}: consente di salvare l'ontologia dopo le modifiche, rendendo persistenti le modifiche apportate durante l'interazione con l'interfaccia.
+\end{itemize}
+
+\subsection{Gestione del caricamento e della verifica dell'ontologia}
+Questa sezione dell'interfaccia permette all'utente di caricare un file di ontologia e verificarne la correttezza strutturale. Come mostrato in Figura~\ref{fig:verifica}, l'interfaccia presenta:
+
+\begin{itemize}
+    \item Un'area per il caricamento del file e l'avvio della verifica.
+    \item Due viste: una per la versione originale (con evidenziazione degli errori) e una per la versione corretta.
+    \item Pulsanti per eseguire la verifica, cancellare i dati e mostrare lo stato delle operazioni.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/verificationFrame.png}
+    \caption{Schermata di caricamento e verifica dell'ontologia}
+    \label{fig:verifica}
+\end{figure}
+
+\subsection{Gestione dei namespace}
+La gestione dei namespace, illustrata in Figura~\ref{fig:namespaces}, è affidata a una finestra dedicata che permette:
+
+\begin{itemize}
+    \item La visualizzazione e modifica della lista di namespace attivi.
+    \item L'aggiunta, rimozione o cancellazione completa dei namespace.
+    \item Il caricamento e salvataggio da/verso file JSON.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/namespacesFrame.png}
+    \caption{Finestra per la gestione dei namespace}
+    \label{fig:namespaces}
+\end{figure}
+
+\subsection{Editor della struttura}
+Come mostrato in Figura~\ref{fig:structure}, questa finestra permette di definire e modificare la struttura dell'ontologia, offrendo:
+
+\begin{itemize}
+    \item Una lista modificabile per la struttura complessiva.
+    \item Un secondo elenco per classi e attributi, con selezione del tipo tramite menu a discesa.
+    \item Supporto per il salvataggio e caricamento in JSON.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/structureFrame.png}
+    \caption{Editor della struttura dell'ontologia}
+    \label{fig:structure}
+\end{figure}
+
+\subsection{Popup di modifica}
+Una finestra popup consente di apportare modifiche dirette al codice XML dell'ontologia. Come visibile in Figura~\ref{fig:popup}, sono presenti:
+
+\begin{itemize}
+    \item Un campo non modificabile con il codice originale.
+    \item Un'area di testo modificabile per le correzioni.
+    \item Pulsanti per salvare, annullare o eliminare righe specifiche.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{./images/singleclass2.png}
+    \caption{Finestra popup per la modifica del codice XML}
+    \label{fig:popup}
+\end{figure}
+
+\subsection{Evidenziazione degli errori}
+Per individuare e correggere gli errori nell'ontologia, viene utilizzato il metodo\\ \mintinline{java}{highlightErrors} del controller \mintinline{java}{LoadVerifyController}. Questo metodo analizza il testo XML suddividendolo in blocchi, evidenziando le righe problematiche in rosso e offrendo all'utente un'interfaccia interattiva per apportare le modifiche.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

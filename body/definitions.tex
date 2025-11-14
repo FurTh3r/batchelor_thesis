@@ -1,0 +1,210 @@
+% Define the definition environment with a custom title
+\newtheorem{definizione}{Definizione}
+
+\chapter{Concetti fondamentali: ontologia e tesauro}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Definizione di ontologia}
+Le \textbf{ontologie} sono un elemento fondamentale per la rappresentazione della conoscenza in ambito computazionale. 
+
+\begin{definizione}
+     In informatica, un'\textbf{ontologia}\cite{noy2001ontology} è una rappresentazione formale di un insieme di concetti e delle relazioni tra di essi, che permette di descrivere un dominio specifico in modo chiaro e strutturato. Introduciamo ora qualche nozione introduttiva a riguardo.
+\end{definizione}
+
+Le ontologie vengono utilizzate in una vasta gamma di applicazioni, dal Semantic Web alla gestione delle informazioni, passando per l'intelligenza artificiale. Un'ontologia definisce non solo le entità che esistono in un dominio (i concetti), ma anche le relazioni che possono intercorrere tra di esse. Inoltre, essa permette di esprimere le proprietà delle entità e le regole per inferire nuove conoscenze a partire da quelle esistenti. Le ontologie sono quindi strumenti potenti per la modellazione della conoscenza, utilizzati per migliorare l'interoperabilità e la condivisione delle informazioni in vari sistemi.
+
+Un'ontologia si divide tipicamente in due componenti principali:
+
+\begin{itemize}
+    \item \textbf{T-Box (Terminological Box)}: riguarda la parte terminologica dell'ontologia e definisce i concetti (visti come classi) e le relazioni tra di essi. La T-Box è una sorta di "schema" che descrive la struttura generale del dominio. Per esempio, può definire che \textit{Mammifero} è sottoclasse di \textit{Animale}, che \textit{Gatto} è sottoclasse di \textit{Mammifero}, che \textit{Aquila} è sottoclasse di \textit{Uccello}, che "se x è istanza di \textit{Uccello}, allora x \textit{può volare}".
+    
+    \item \textbf{A-Box (Assertional Box)}: riguarda le asserzioni e i fatti specifici relativi agli oggetti del dominio. In altre parole, l'A-Box contiene le informazioni concrete sulle istanze delle classi definite nella T-Box. Ad esempio, può contenere le asserzioni che \textit{Silvestro} è un'istanza della classe \textit{Gatto} e che \textit{Regina} è un'istanza della classe \textit{Aquila}.
+\end{itemize}
+
+
+%Consideriamo proprio il dominio degli \textit{animali}. Un'ontologia per questo dominio potrebbe includere concetti come \textit{Mammifero}, \textit{Uccello}, \textit{Pesce}, con relazioni come \textit{è un tipo di} o \textit{può volare}, e proprietà come \textit{ha un pelo}, \textit{ha le ali}. \\
+%Nella T-Box dell'ontologia, potremmo avere definizioni come:
+%\[
+%\text{Mammifero} \subseteq \text{Animale}
+%\]
+%\[
+%\text{Uccello} \subseteq \text{Animale}
+%\]\\
+%Nell'A-Box, invece, potremmo avere asserzioni specifiche come:
+
+%\[
+%\text{(Gatto, è un tipo di, Mammifero)}
+%\]
+%\[
+%\text{(Aquila, può volare, vero)}
+%\]
+
+%Queste informazioni, espresse formalmente, permettono a un sistema di inferire nuove conoscenze, come ad esempio: "Ogni Mammifero ha un pelo" o "Ogni Uccello può volare". Grazie a queste strutture, un'ontologia consente di fare deduzioni e di migliorare la gestione delle informazioni in modo coerente e automatizzato.
+
+Queste informazioni, espresse formalmente, permettono a un sistema di inferire nuove conoscenze in modo automatico, come ad esempio il fatto che \textit{Regina può volare}, essendo \textit{Regina} un'istanza della classe \textit{Aquila}, che è sottoclasse di \textit{Uccello}.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Definizione di tesauro}
+Un altro concetto molto importante nella rappresentazione di informazioni è quello di \textbf{tesauro}, di cui diamo la definizione:
+
+\begin{definizione}
+    Un \textbf{tesauro}\cite{wikipedia-thesaurus} è un tipo di vocabolario controllato che organizza i concetti di un dominio specifico, mettendoli in relazione mediante legami semantici come sinonimia, gerarchia (relazioni generiche-specifiche) e associazione. È progettato per supportare il recupero dell'informazione, migliorando la precisione e la coerenza nella classificazione e nella ricerca dei contenuti.
+\end{definizione}
+
+Mentre le ontologie definiscono in modo rigoroso i concetti e le loro relazioni, i tesauri si concentrano più sull'aspetto lessicale e sulla classificazione dei termini, rendendoli più adatti per l'integrazione di risorse linguistiche e la ricerca semantica. In pratica, un tesauro è spesso utilizzato per facilitare la ricerca di informazioni, offrendo una lista di sinonimi o varianti di un termine che permettono di migliorare la ricerca e il recupero delle informazioni in sistemi informatici. 
+Un esempio di tesauro potrebbe essere il sistema di parole chiave usato in un motore di ricerca, dove ogni termine viene associato a una rete di sinonimi o varianti\cite{eur_thesaurus}.\\
+Ad esempio, se un utente cerca "auto" in un motore di ricerca, il sistema potrebbe espandere automaticamente la ricerca includendo anche sinonimi come "macchina", "veicolo", o "automobile". Inoltre, un tesauro potrebbe anche specificare relazioni come "è parte di" o "è un tipo di", che aiutano a perfezionare ulteriormente i risultati.\\
+
+Un esempio concreto di una struttura di un tesauro potrebbe essere:
+
+\[
+\text{[Auto]} \quad \text{Sinonimi:} \quad [Macchina, Veicolo, Automobile] 
+\]
+
+In questo caso, il termine \textit{Auto} è collegato ai suoi sinonimi, migliorando la capacità di recupero di informazioni durante una ricerca. A differenza delle ontologie, che si concentrano sulle relazioni semantiche più complesse, il tesauro si concentra più sulla ricerca lessicale.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Standard di rappresentazione: RDF e OWL}
+\subsection{RDF: Resource Description Framework}
+Il \textbf{Resource Description Framework (RDF)}\cite{w3c_rdf} è un framework standard sviluppato dal World Wide Web Consortium (W3C) per rappresentare e scambiare dati in modo strutturato. RDF è utilizzato per esprimere la semantica dei dati in un formato che può essere facilmente condiviso e riutilizzato attraverso la rete. In particolare, RDF è progettato per rappresentare le relazioni tra risorse, come entità od oggetti, in modo flessibile.\\
+Una tripla RDF è composta da tre componenti fondamentali:
+\begin{itemize}
+  \item \textbf{Soggetto}: l'entità di cui si parla.
+  \item \textbf{Predicato}: la relazione tra il soggetto e l'oggetto.
+  \item \textbf{Oggetto}: l'entità alla quale si riferisce la relazione.
+\end{itemize}
+Ad esempio, una tripla RDF potrebbe essere: "Marco è un autore di ontologie", dove:
+\begin{verbatim}
+  - Soggetto: Marco
+  - Predicato: è un autore di
+  - Oggetto: ontologie
+\end{verbatim}
+
+RDF è altamente flessibile e consente di descrivere in modo esplicito le relazioni semantiche tra oggetti in maniera universale, utilizzabile da chiunque, indipendentemente dalla piattaforma o dal linguaggio.
+
+\subsection{OWL: Web Ontology Language}
+\textbf{OWL (Web Ontology Language)}\cite{w3c_owl} è un linguaggio progettato per esprimere ontologie in modo più complesso rispetto a RDF. Mentre RDF è un linguaggio di base che permette di rappresentare le relazioni, OWL è più potente e consente di definire concetti, classi, proprietà e vincoli in modo più articolato. OWL è basato su RDF, ma estende le sue capacità aggiungendo una maggiore formalità nella definizione delle ontologie.\\
+OWL supporta diversi livelli di complessità, tra cui:
+\begin{itemize}
+  \item \textbf{OWL Lite}: per rappresentare ontologie relativamente semplici.
+  \item \textbf{OWL DL}: per ontologie più complesse, compatibili con la logica descrittiva.
+  \item \textbf{OWL Full}: per la massima espressività, ma con meno restrizioni logiche.
+\end{itemize}
+Le ontologie OWL sono utilizzate in una varietà di applicazioni\cite{antoniou2009owl}, dalla gestione delle conoscenze in intelligenza artificiale al supporto al semantic web.
+\vspace{0.5cm}
+\\
+\textbf{Esempio di ontologia OWL}:\\
+Consideriamo un'ontologia OWL che descrive il dominio degli \textit{Animali} e le loro relazioni. In questo esempio, rappresentiamo una classe \textit{Mammifero} e una proprietà \textit{haPelo}:
+
+\begin{minted}[breaklines=true]{text}
+@prefix : <http://example.org/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+
+# Definizione della classe Mammifero
+:Mammifero rdf:type owl:Class .
+
+# Definizione della proprietà haPelo
+:haPelo rdf:type owl:ObjectProperty ;
+        rdfs:domain :Mammifero ;
+        rdfs:range xsd:boolean .
+
+# Definizione dell'individuo Gatto che è un Mammifero e haPelo = true
+:Gatto rdf:type :Mammifero ;
+       :haPelo "true"^^xsd:boolean .
+\end{minted}
+
+In questo esempio, l'ontologia OWL definisce una classe \textit{Mammifero}, una proprietà \textit{haPelo} che è legata a tutti gli individui di tipo \textit{Mammifero}, e un individuo \textit{Gatto} che ha il valore \textit{true} per la proprietà \textit{haPelo}, indicando che il gatto ha il pelo.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{XML: Extensible Markup Language}
+
+\textbf{XML (Extensible Markup Language)}\cite{w3c_xml} è un linguaggio di markup progettato per rappresentare dati in modo leggibile da uomo e macchina. A differenza di HTML, XML non ha un set predefinito di tag, ma consente agli utenti di definire i propri tag in modo da adattarsi a diverse applicazioni e scenari. XML è utilizzato per strutturare, archiviare e trasmettere dati in un formato universale ed è ampiamente utilizzato in molteplici ambiti, tra cui il web, le basi di dati, la configurazione di software (come ad esempio in Java FXML) e la gestione di documenti.
+
+Una struttura XML è composta da un insieme di elementi (\textbf{tag}) che rappresentano le informazioni in modo gerarchico. Ogni elemento ha un nome, può contenere altri elementi (\textbf{figli}) e/o testo, e può avere attributi che forniscono ulteriori informazioni su di esso.
+
+\subsection{Struttura di un documento XML} 
+Un documento XML è sempre composto da un \textbf{elemento radice}, che può contenere altri elementi annidati. Ogni elemento può essere costituito da un nome, da contenuti testuali e da attributi. Ad esempio:
+
+\begin{minted}[breaklines=true]{xml}
+<persona>
+    <nome>Marco</nome>
+    <cognome>Fermi</cognome>
+    <professione>Banchiere</professione>
+</persona>
+\end{minted}
+
+In questo esempio, l'elemento \textit{<persona>} è il nodo radice e contiene tre elementi figli: \textit{<nome>}, \textit{<cognome>} e \textit{<professione>}. Ogni elemento rappresenta una parte delle informazioni relative a una persona.
+
+\subsection{XML e la rappresentazione di ontologie in OWL} 
+\textbf{OWL} utilizza \textbf{XML} per rappresentare ontologie in un formato leggibile dalla macchina, che può essere facilmente scambiato e processato da diverse applicazioni. La sintassi XML permette di descrivere la struttura e le relazioni di concetti all'interno di un'ontologia in modo formale, ma leggibile e ben definito. In particolare, OWL è spesso serializzato in formato XML per la sua interoperabilità e per essere utilizzato da sistemi di gestione delle conoscenze.
+
+OWL in formato XML fornisce una rappresentazione strutturata che può essere letta e interpretata da computer, permettendo di definire classi, proprietà e relazioni tra concetti in un formato standard. Esistono diversi standard di serializzazione OWL, ma uno dei più comuni è il \textbf{formato RDF/XML}.
+
+\subsection{Esempio di ontologia OWL in XML} 
+Di seguito è riportato un esempio di ontologia OWL che rappresenta il concetto di \textit{Mammifero} e un individuo \textit{Gatto}. Questo esempio è scritto in XML, che è una delle modalità di rappresentazione delle ontologie OWL.
+
+\begin{minted}[breaklines=true]{xml}
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:owl="http://www.w3.org/2002/07/owl#">
+    <!-- Definizione della classe Mammifero -->
+    <rdf:Description rdf:about="#Mammifero">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#Class"/>
+    </rdf:Description>
+
+    <!-- Definizione della proprietà haPelo -->
+    <rdf:Description rdf:about="#haPelo">
+        <rdf:type rdf:resource="http://www.w3.org/2002/07/owl#DatatypeProperty"/>
+        <rdfs:domain rdf:resource="#Mammifero"/>
+        <rdfs:range rdf:resource="http://www.w3.org/2001/XMLSchema#boolean"/>
+    </rdf:Description>
+
+    <!-- Definizione dell'individuo Gatto -->
+    <rdf:Description rdf:about="#Gatto">
+        <rdf:type rdf:resource="#Mammifero"/>
+        <haPelo rdf:datatype="http://www.w3.org/2001/XMLSchema#boolean"> true</haPelo>
+    </rdf:Description>
+
+</rdf:RDF>
+\end{minted}
+\paragraph{Spiegazione dell'Esempio:}
+\begin{itemize}
+    \item Definizione della Classe Mammifero: La classe Mammifero viene definita come un concetto (un'istanza della classe owl:Class).
+    \item Definizione della Proprietà haPelo: La proprietà haPelo è definita come una proprietà di tipo DatatypeProperty, che indica che la relazione tra un individuo di tipo Mammifero e la proprietà haPelo è un valore booleano.
+    \item Individuo Gatto: L'individuo Gatto è un'istanza della classe Mammifero e possiede la proprietà haPelo con valore true, indicando che il gatto ha il pelo.
+\end{itemize}
+
+Questa rappresentazione in XML è il formato standard per rappresentare ontologie OWL, che può essere facilmente interpretato e utilizzato da applicazioni e sistemi informatici. Il formato RDF/XML fornisce una base solida per la rappresentazione formale della conoscenza in modo che possa essere condivisa, elaborata e inferita automaticamente da sistemi basati su semantica.
+
+\subsection{Relazione tra XML e RDF/XML} 
+
+\textbf{RDF} (Resource Description Framework) è un modello di dati standard del W3C per rappresentare informazioni strutturate e semantiche sul Web. \textbf{RDF/XML} è una delle serializzazioni ufficiali di RDF, che consente di esprimere dati RDF utilizzando la sintassi e le regole dell'XML.
+
+Questa serializzazione consente di rappresentare dati semantici in modo strutturato e gerarchico, sfruttando appieno i vantaggi di XML, come:
+\begin{itemize}
+    \item la leggibilità da parte di parser standard,
+    \item la facilità di validazione mediante schemi XML,
+    \item l’interoperabilità con altri sistemi che già supportano XML.
+\end{itemize}
+
+Poiché OWL (Web Ontology Language) è costruito sopra RDF, le ontologie OWL vengono comunemente rappresentate usando RDF/XML. Questo permette una rappresentazione formale e facilmente processabile delle ontologie, compatibile con una vasta gamma di strumenti già esistenti per l'elaborazione di documenti XML.
+
+\paragraph{Perché RDF/XML è spesso preferito rispetto ad altre serializzazioni?}
+\begin{itemize}
+    \item \textit{Compatibilità e interoperabilità:} RDF/XML è largamente supportato da tool, parser e librerie RDF, soprattutto nei contesti interprete e accademici in cui XML è già uno standard consolidato.
+    \item \textit{Integrazione nei flussi XML-based:} permette l’integrazione diretta in ambienti e pipeline dove XML è il formato dominante (es. SOAP, Web Services, XML Schema).
+    \item \textit{Formalismo consolidato:} consente l’uso di strumenti di validazione, trasformazione (come XSLT) e interrogazione (come XPath che, come vedremo, sarà largamente utilizzato nel progetto, e XQuery), già ampiamente diffusi e maturi.
+\end{itemize}
+
+Tuttavia, esistono anche altre serializzazioni RDF (come Turtle, N-Triples o JSON-LD) che possono risultare più leggibili per l’uomo o più adatte a determinati contesti. La scelta della serializzazione dipende dunque dallo scenario d'uso, ma RDF/XML rimane una scelta solida per l’interoperabilità e l’integrazione con sistemi basati su XML.

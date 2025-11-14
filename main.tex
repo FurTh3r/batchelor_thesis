@@ -1,0 +1,181 @@
+\documentclass[12pt,a4paper,openright,oneside]{book}
+
+\usepackage{lmodern}
+
+% Margins on both sides
+\usepackage{geometry}
+\geometry{a4paper,portrait, left=35mm, right=25mm, top=30mm, bottom=25mm}
+\setlength{\headheight}{14.5pt}
+
+% Footers e Headers
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{} 			% clears default header and footer
+\rhead{} 			% right head
+\lhead{ \leftmark} 	% left head
+\rfoot{\thepage}
+\fancypagestyle{plain}{
+	\fancyhf{}
+	\rfoot{\thepage}
+	\renewcommand{\headrulewidth}{0pt}
+	\renewcommand{\footrulewidth}{0pt}
+}
+
+% Clear page for chapters
+\let\origdoublepage\cleardoublepage
+\newcommand{\clearemptydoublepage}{%
+  \clearpage
+  {\pagestyle{empty}\origdoublepage}%
+}
+
+% Allow page rotation
+\usepackage{lscape}
+
+% Hpertext setup
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks,
+    citecolor=black,
+    filecolor=black,
+    linkcolor=black,
+    urlcolor=black
+}
+\hypersetup{
+    pdfauthor={Lorenzo Pasini},
+    pdftitle={La Tesi di Laurea di Lorenzo Pasini},
+    pdfsubject={Soggetto della tesi},
+    pdfkeywords={informatica, ontologie, CDuce}
+}
+
+% Fonts and symbols
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsfonts}
+\usepackage{amssymb}
+\usepackage{amsmath}
+
+% Chapters structure
+\usepackage[italian]{babel}
+
+% Figures
+\usepackage{graphicx}
+\usepackage{subfigure}
+
+% Tables
+\usepackage{multirow}
+\usepackage{booktabs}
+
+% Code highlighting
+\usepackage{xcolor}       % Definizione colori personalizzati
+\usepackage{minted}       % Evidenziazione del codice
+
+\definecolor{myBackground}{rgb}{0.93, 0.97, 1.0} % Azzurro chiaro di sfondo
+\definecolor{myKeyword}{rgb}{0.0, 0.3, 0.6} % Blu acceso per parole chiave
+
+\setminted{
+    bgcolor=myBackground,   % Sfondo personalizzato
+    frame=single,           % Cornice intorno al codice
+    framesep=3mm,           % Spaziatura tra il codice e la cornice
+    rulecolor=\color{myKeyword},   % Colore della cornice
+    fontsize=\footnotesize, % Imposta la dimensione del font
+    numbersep=6pt,          % Distanza tra numeri di riga e codice
+}
+
+% Captions
+\usepackage{caption}
+\usepackage[backend=biber,style=ieee,natbib=true,url=true]{biblatex}
+\DefineBibliographyStrings{italian}{url = {url}}
+\usepackage{xurl}
+\addbibresource{bibliography/bibThesis.bib}
+\usepackage{csquotes}
+\usepackage{microtype}
+
+% Hypenation
+\hyphenation{te-si pip-po paperino}
+%----------------------------------------------------------------------------------
+% ~~~~~~~~~~~~~ Begin document ~~~~~~~~~~~~~~
+\begin{document}
+
+% HEAD OF THE DOCUMENT
+\frontmatter
+
+% Front page
+\input{head/cover.tex}
+\newpage
+\thispagestyle{empty}
+~
+
+\newpage
+
+% Dedication
+\input{head/dedication}
+\newpage
+\thispagestyle{empty}
+~
+
+\newpage
+
+% Abstract
+\input{head/abstract}
+\newpage
+\thispagestyle{empty}
+~
+
+\newpage
+
+% Indexes (Table of Contents)
+\tableofcontents
+\clearemptydoublepage
+
+% ~~~~~~~~~~~~~~ Body of the document ~~~~~~~~~~~~~~
+\mainmatter
+
+%--------------------------------
+\input{body/introduction.tex}
+\clearemptydoublepage
+
+%--------------------------------
+\part{Contesto e Definizioni}
+\addcontentsline{toc}{part}{Contesto e Definizioni}
+\input{body/definitions.tex}
+\clearemptydoublepage
+\input{body/cduce.tex}
+\clearemptydoublepage
+\input{body/plugin.tex}
+\clearemptydoublepage
+\input{body/related-works.tex}
+\clearemptydoublepage
+
+%--------------------------------
+\part{Trasformazione e Validazione di Ontologie}
+\addcontentsline{toc}{part}{Trasformazione e Validazione di Ontologie}
+\input{body/transform.tex}
+\clearemptydoublepage
+\input{body/javacode.tex}
+\clearemptydoublepage
+
+%--------------------------------
+\part{Risultati e Conclusioni}
+\addcontentsline{toc}{part}{Risultati e Conclusioni}
+\input{body/experiments.tex}
+\clearemptydoublepage
+\input{body/future_works.tex}
+\clearemptydoublepage
+\input{body/conclusions.tex}
+\clearemptydoublepage
+
+% ~~~~~~~~~~~~~~ Tail of the document ~~~~~~~~~~~~~~
+\backmatter
+% List of the figures
+\listoffigures
+\clearemptydoublepage
+
+% List of the tables
+\listoftables
+\clearemptydoublepage
+
+% Bibliography
+\addcontentsline{toc}{chapter}{Bibliografia}
+\printbibliography
+
+\end{document}

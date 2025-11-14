@@ -1,0 +1,139 @@
+\chapter{Future Works}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Ottimizzare e migliorare il codice CDuce}
+
+\subsection{Analisi delle performance e strategie di ottimizzazione}
+L'idea di migliorare il codice CDuce non è stata presa in considerazione in questo progetto per la complessità della sintassi del linguaggio CDuce e la non ottimalità per il lavoro seguente.
+
+Un modo di migliorare il codice sarebbe stato quello di, oltre a correggere l'ontologia e modificarla, anche \textbf{annotarsi tutte le modifiche fatte} dal codice CDuce all'ontologia in modo da omettere la parte altrettanto complessa di diff check in Java per i file XML. Infatti, creando un file con le correzioni fatte, il programma container di Java avrebbe poi solamente dovuto fare un check equals con le parti cancellate per evidenziare poi le parti modificate e cancellate, invece di fare un check da zero tra il file corretto e il file di partenza. Questo avrebbe anche ridotto la complessità temporale del programma.
+
+\subsection{Espansione delle funzionalità CDuce}
+Una possibilità potrebbe anche essere quella di fare un \textbf{wrapper in OCaml}, visto che CDuce è basato su di esso. In questo modo si avrebbe un wrapper fatto in un linguaggio nettamente più completo, che permetterebbe quindi di ottimizzare la trasformazione e magari pensare anche a fare trasformazioni decisamente più interessanti che semplici rimozioni come il codice corrente. In sé, quindi, si potrebbe anche provare a inserire un reasoner\cite{abicht2023owl}, come vedremo nella sezione \ref{reasoner}, in modo da aggiungere anche un controllo logico oltre a quello corrente sintattico e semantico.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Analisi logica delle ontologie}
+
+\subsection{Introduzione: cos'è l'analisi logica?}
+
+L'analisi logica delle ontologie si concentra sullo studio delle relazioni logiche e semantiche tra i concetti rappresentati all'interno di una data ontologia. In particolare, si occupa di verificare come tali concetti siano interconnessi, quali regole governino queste relazioni e se l'ontologia, nel suo complesso, rispetti criteri di coerenza logica.
+
+Questo tipo di analisi si distingue nettamente da quella strutturale descritta nel progetto precedente. Mentre la verifica strutturale può essere eseguita in modo statico, ad esempio controllando la correttezza della sintassi XML o la presenza di elementi richiesti, l'analisi logica richiede l'esecuzione di algoritmi specifici per validare la correttezza semantico-logica dell'ontologia.
+
+L’obiettivo principale dell’analisi logica è quindi quello di garantire l’assenza di \textbf{contraddizioni interne}, la validità delle relazioni tra i concetti e l’aderenza dell’ontologia alle aspettative semantiche e formali in termini di coerenza.
+
+L'analisi logica delle ontologie può essere vista come un processo di validazione, dove l'ontologia viene verificata per garantire che le sue strutture e inferenze siano appropriate. Tale analisi può includere attività come:
+\begin{itemize}
+    \item Verifica della coerenza interna dell'ontologia.
+    \item Identificazione di classi e relazioni che potrebbero essere contraddittorie o mal definite.
+    \item Valutazione della semantica dei concetti e delle relazioni.
+\end{itemize}
+
+\subsection{Come utilizzare un reasoner per l'analisi logica}\label{reasoner}
+
+Un \textit{reasoner} è un motore inferenziale utilizzato per analizzare e derivare conclusioni logiche a partire da un insieme di assiomi e fatti espressi in un linguaggio formale come OWL (Web Ontology Language). I reasoner sono strumenti chiave nell'analisi logica delle ontologie, poiché permettono di verificare la coerenza dell'ontologia, dedurre nuove informazioni e identificare possibili errori.
+
+Il processo di utilizzo di un reasoner per l'analisi logica di un'ontologia può essere diviso nelle seguenti fasi:
+
+\begin{enumerate}
+    \item \textbf{Caricamento dell'Ontologia}: L'ontologia viene caricata nel reasoner. Durante questo processo, il reasoner interpreta le classi, le proprietà e le relazioni presenti nell'ontologia.
+    \item \textbf{Verifica della Coerenza}: Il reasoner esegue un controllo di coerenza per identificare eventuali contraddizioni. Se due assiomi o classi sono incompatibili (ad esempio, due concetti che non possono essere veri contemporaneamente), il reasoner segnalerà un errore.
+    \item \textbf{Inferenza di Nuove Informazioni}: Il reasoner può dedurre nuove informazioni basandosi sulle relazioni e sugli assiomi definiti nell'ontologia. Ad esempio, se un concetto è definito come un sottogruppo di un altro, il reasoner potrà inferire altre proprietà o membri di quella classe.
+    \item \textbf{Esportazione dei Risultati}: Una volta completata l'analisi, il reasoner può restituire un report che segnala eventuali errori logici, contraddizioni o conclusioni implicite che sono state estratte dall'ontologia.
+\end{enumerate}
+
+Alcuni dei reasoner più noti per OWL e RDF sono:
+\begin{itemize}
+    \item \textbf{Pellet}: Reasoner per OWL che supporta ragionamenti decidibili.
+    \item \textbf{HermiT}: Reasoner per OWL 2, adatto per ontologie complesse.
+    \item \textbf{FaCT++}: Reasoner utilizzato per ontologie basate su OWL DL (Description Logic).
+\end{itemize}
+
+\subsection{Gestione delle contraddizioni logiche nelle ontologie}
+
+Le contraddizioni logiche in un'ontologia si verificano quando due o più assiomi sono incompatibili, creando una situazione in cui un concetto non può appartenere simultaneamente a due classi che si escludono a vicenda. La gestione di queste contraddizioni è fondamentale per garantire che l'ontologia mantenga la sua coerenza e che le inferenze siano valide.
+
+Esistono diverse cause comuni per le contraddizioni logiche nelle ontologie:
+\begin{itemize}
+    \item \textbf{Contraddizioni tra Classi}: Ad esempio, una classe può essere definita in modo tale che non possa avere alcuna istanza, come quando un concetto è simultaneamente "mutante" e "immutabile".
+    \item \textbf{Relazioni Incoerenti}: Le relazioni tra concetti possono essere mal definite, come quando un concetto "figlio" è definito come "padre" di un altro concetto, creando un loop.
+    \item \textbf{Definizioni Contraddittorie}: Se un concetto è definito con proprietà che si escludono a vicenda, si può verificare una contraddizione (ad esempio, un "uomo" che è simultaneamente "adulto" e "minorenne").
+\end{itemize}
+
+La gestione delle contraddizioni include:
+\begin{enumerate}
+    \item \textbf{Individuazione}: L'uso di reasoner consente di individuare automaticamente contraddizioni logiche, ma una revisione manuale delle definizioni è spesso necessaria.
+    \item \textbf{Risoluzione}: Le contraddizioni possono essere risolte in vari modi:
+    \begin{itemize}
+        \item Modificando le definizioni delle classi o delle proprietà.
+        \item Aggiungendo nuovi assiomi che chiariscono la relazione tra concetti contraddittori.
+        \item Rimuovendo assiomi che sono evidenti fonti di contraddizione.
+    \end{itemize}
+    \item \textbf{Validazione}: Una volta risolte le contraddizioni, l'ontologia deve essere nuovamente testata per garantire che le modifiche non abbiano introdotto nuove incoerenze.
+\end{enumerate}
+
+\subsection{Applicazione dell'analisi logica a ontologie complesse}
+
+Le ontologie complesse possono presentare sfide aggiuntive nell'analisi logica, soprattutto quando comprendono un gran numero di classi, proprietà e relazioni. In questi casi, l'analisi logica deve essere applicata in modo più sistematico e scalabile.
+
+Alcuni approcci per applicare l'analisi logica in ontologie complesse includono:
+\begin{enumerate}
+    \item \textbf{Suddivisione in Moduli}: Una strategia per gestire ontologie complesse è quella di suddividerle in moduli più piccoli e trattabili. Ogni modulo può essere verificato individualmente per garantire la sua coerenza logica. In seguito, i moduli vengono integrati, e viene effettuato un ulteriore controllo di coerenza a livello globale.
+    \item \textbf{Uso di Reasoning Incrementale}: Quando si lavora con ontologie di grandi dimensioni, un approccio di reasoning incrementale può essere vantaggioso. Ciò implica che le inferenze vengano eseguite passo dopo passo, concentrandosi solo sugli elementi pertinenti in ogni fase.
+    \item \textbf{Tecniche di Parallelizzazione}: Nei casi in cui l'ontologia è estremamente grande, è possibile utilizzare tecniche di parallelizzazione per suddividere il carico computazionale, velocizzando il processo di reasoning.
+    \item \textbf{Visualizzazione delle Relazioni Logiche}: Strumenti di visualizzazione possono essere utili per analizzare le ontologie complesse. Questi strumenti permettono di rappresentare graficamente le relazioni tra le classi e le proprietà, facilitando l'individuazione di errori logici e contraddizioni.
+\end{enumerate}
+
+In sintesi, l'analisi logica delle ontologie complesse richiede un approccio metodico che combini l'uso di reasoner, la suddivisione in moduli, e tecniche avanzate di visualizzazione e parallelizzazione. Questi approcci possono migliorare l'efficacia e l'efficienza del processo di analisi, riducendo il rischio di errori e aumentando la qualità dell'ontologia finale.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\section{Creazione di plugin per editor esistenti}
+
+\subsection{Creazione di un plugin per Protegé}
+
+\textbf{Protégé} è uno degli editor ontologici più utilizzati per la creazione e la gestione di ontologie, in particolare per il formato OWL (Web Ontology Language). La creazione di un plugin per Protégé può migliorare notevolmente le capacità dell'editor, integrando funzionalità aggiuntive come il reasoning automatizzato, la validazione avanzata o l'interazione con altre fonti di dati.
+
+La creazione di un plugin per Protegé implica l'uso del framework di plugin di Protegé, che è basato su Java. I passi principali per sviluppare un plugin includono:
+
+\begin{enumerate}
+    \item \textbf{Impostazione dell'Ambiente di Sviluppo}: Prima di tutto, è necessario configurare un ambiente di sviluppo Java, inclusi gli strumenti necessari come Eclipse o IntelliJ IDEA, e le librerie di Protegé. La documentazione di Protegé fornisce un'API che consente di interagire con i componenti interni del software.
+    \item \textbf{Progettazione del Plugin}: La progettazione del plugin deve rispondere a esigenze specifiche, come l'aggiunta di nuove funzionalità per la gestione delle ontologie o per il reasoning. In questa fase, è importante definire cosa deve fare il plugin (ad esempio, validare la coerenza dell'ontologia, automatizzare alcune operazioni o aggiungere nuove interfacce).
+    \item \textbf{Sviluppo del Plugin}: I plugin di Protegé sono generalmente sviluppati come classi Java che implementano interfacce predefinite fornite dall'API di Protegé. L'interazione con l'ontologia avviene tramite la classe \texttt{OWLOntology}, che rappresenta un'ontologia OWL. Si possono aggiungere pulsanti, menu o finestre personalizzate per facilitare l'interazione con l'utente.
+    \item \textbf{Test e Debug}: Una volta completato il plugin, è fondamentale testarlo all'interno di Protegé per verificare che funzioni correttamente. I test possono includere la verifica della compatibilità con diverse versioni di Protegé e la validazione delle funzionalità aggiuntive.
+    \item \textbf{Distribuzione}: Dopo aver testato il plugin, è possibile distribuirlo. I plugin di Protegé sono generalmente distribuiti come file \texttt{.jar}, che possono essere facilmente installati nell'editor da altre persone. La distribuzione può avvenire tramite il sito ufficiale di Protegé o altre piattaforme di condivisione di software.
+\end{enumerate}
+
+Esempio di un possibile uso di un plugin:
+\begin{itemize}
+    \item Un plugin che aggiunge funzionalità di reasoning avanzato per verificare la consistenza semantica di un'ontologia OWL, suggerendo correzioni per problemi di incoerenza.
+\end{itemize}
+
+\subsection{Creazione di un plugin per altri editor ontologici}
+
+Oltre a Protegé, esistono altri editor ontologici che possono beneficiare dell'aggiunta di plugin per estenderne le funzionalità. La creazione di plugin per questi editor segue un approccio simile a quello di Protegé, ma con le necessarie modifiche a seconda dell'editor utilizzato. Tra gli editor ontologici più popolari ci sono:
+
+\begin{itemize}
+    \item \textbf{TopBraid Composer}: Un potente editor ontologico per la creazione e la gestione di ontologie basate su RDF e OWL.
+    \item \textbf{OWLGrEd}: Un editor grafico per ontologie OWL che consente di rappresentare visivamente concetti e relazioni.
+    \item \textbf{Swoop}: Un altro editor per la creazione e gestione di ontologie OWL, con funzionalità per il reasoning e la visualizzazione grafica.
+\end{itemize}
+
+La creazione di un plugin per questi editor richiede una comprensione approfondita delle loro API e delle loro strutture interne. I passi generali per sviluppare un plugin per altri editor ontologici includono:
+
+\begin{enumerate}
+    \item \textbf{Selezione dell'Editor e Studio dell'API}: Ogni editor ha la sua API e framework di plugin. È importante esaminare la documentazione ufficiale per capire come estendere l'editor con nuovi strumenti e funzionalità.
+    \item \textbf{Progettazione e Sviluppo}: Come per Protegé, il plugin deve essere progettato per soddisfare le esigenze specifiche. Potrebbe essere necessario aggiungere nuove funzionalità, come un modulo per il controllo della qualità dell'ontologia, il supporto per nuovi formati di ontologia, o l'integrazione con strumenti esterni.
+    \item \textbf{Test del Plugin}: Ogni editor ha un suo ambiente di test, che deve essere utilizzato per verificare che il plugin funzioni correttamente in combinazione con le funzionalità esistenti.
+    \item \textbf{Distribuzione e Condivisione}: I plugin per altri editor possono essere distribuiti come file di librerie o applicazioni standalone. I canali di distribuzione variano a seconda dell'editor, ma generalmente possono essere condivisi attraverso forum di sviluppatori, piattaforme ufficiali di download o repository di codice come GitHub.
+\end{enumerate}
+
+In sintesi, la creazione di plugin per editor ontologici consente di estendere le funzionalità degli strumenti esistenti, migliorando l'esperienza dell'utente e aumentando la produttività nel lavoro con le ontologie. Sia che si sviluppi per Proteg\'e o per un altro editor, il processo di sviluppo richiede familiarit\`a con le API dell'editor, la progettazione di funzionalit\`a mirate e il test approfondito del plugin prima della distribuzione.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

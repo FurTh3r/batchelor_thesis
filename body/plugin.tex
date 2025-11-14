@@ -1,0 +1,173 @@
+\setlength{\headheight}{27.2pt}
+
+\chapter[Plugin per Visual Studio Code: Highlighting della Sintassi di CDuce]{Plugin per Visual Studio Code: Highlighting della Sintassi di CDuce}
+
+\section{Introduzione}
+Il plugin \textbf{CDuce Syntax Highlighting}\cite{vscode_plugin}, la cui pagina ufficiale è mostrata nella figura \ref{fig:syntaxplugin}, è stato sviluppato per offrire l'\textbf{highlighting della sintassi} del linguaggio di programmazione CDuce all'interno dell'ambiente di sviluppo \textit{Visual Studio Code}, con l'obiettivo di migliorare l'esperienza di programmazione e la leggibilità del codice.
+Il progetto nasce dall’esigenza di colmare l’assenza di un supporto nativo per CDuce, e fornisce evidenziazione per parole chiave, tipi, variabili e altre strutture sintattiche caratteristiche del linguaggio. 
+Il codice sorgente completo è disponibile nella \textbf{repository ufficiale del progetto}\cite{cduce_plugin_repo}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.4\textwidth]{./images/syntaxPlugin.png}
+    \caption{Schermata Plugin per Visual Studio}
+    \label{fig:syntaxplugin}
+\end{figure}
+
+\section{Come è stato sviluppato il plugin}
+
+La creazione del plugin si è basata sull'utilizzo delle API di Visual Studio Code, sfruttando il formato delle grammatiche \textbf{TextMate} per la definizione della sintassi. Questo approccio consente di descrivere le regole per il riconoscimento di diverse componenti del linguaggio e per la loro colorazione. Di seguito sono riportate alcune porzioni di codice che spiegano la struttura e il funzionamento del plugin.
+
+\subsection{File di grammatica (tmLanguage)}
+
+Il cuore del plugin risiede nella \textbf{definizione della grammatica della sintassi}, contenuta in un file JSON conforme al formato \texttt{tmLanguage}. Questo file specifica le regole di corrispondenza per parole chiave, variabili, commenti e altre strutture sintattiche del linguaggio CDuce. Un frammento di definizione grammaticale è riportato di seguito:
+
+\begin{minted}[breaklines=true]{json}
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/ tmlanguage.json",
+    "name": "CDuce",
+    "scopeName": "source.cduce",
+    "fileTypes": [
+        "cduce"
+    ],
+    "patterns": [
+        {
+            "name": "comment.block.cduce",
+            "begin": "\\(\\*",
+            "end": "\\*\\)"
+        },
+        {
+            "match": "\\b(let|in|type|match|with|fun|rec|if|then|else|true|false| and|or|not|as|when|try|raise|of|open|module|end)\\b",
+            "name": "keyword.control.cduce"
+        },
+        {
+            "match": "\\b(int|string|bool|char|xml|unit|list|option|ref|pair |function|record|array|variant|tuple)\\b",
+            "name": "storage.type.cduce"
+        },
+        {
+            "match": "\".*?\"",
+            "name": "string.quoted.double.cduce"
+        },
+        {
+            "match": "#.*$",
+            "name": "comment.line.cduce"
+        }
+    ]
+}
+\end{minted}
+
+Questo file descrive le regole per il riconoscimento delle parole chiave di controllo (come \texttt{let}, \texttt{fun}, \texttt{match}), dei tipi di dati (come \texttt{int}, \texttt{string}, \texttt{bool}), delle stringhe e dei commenti. A ciascun elemento sintattico viene associato uno \textit{scope} e un \textit{name} che identificano la categoria sintattica di appartenenza (ad esempio, \texttt{keyword.control.cduce} per le parole chiave di controllo).
+
+\subsection{Configurazione del linguaggio}
+
+Nel file di \textbf{configurazione del plugin} (\texttt{language-configuration.json}), sono definiti i simboli per i commenti, le parentesi e le coppie di simboli che si chiudono automaticamente. Questo permette di supportare il comportamento di auto-completamento per i blocchi di codice, le parentesi e le stringhe, rendendo l'esperienza di programmazione più fluida:
+\begin{minted}{json}
+{
+    "comments": {
+        "blockComment": ["(*", "*)"]
+    },
+    "brackets": [
+        ["{", "}"],
+        ["[", "]"],
+        ["(", ")"]
+    ],
+    "autoClosingPairs": [
+        ["{", "}"],
+        ["[", "]"],
+        ["(", ")"],
+        ["\"", "\""],
+        ["'", "'"],
+        ["(*", "*)"]
+    ],
+    "surroundingPairs": [
+        ["{", "}"],
+        ["[", "]"],
+        ["(", ")"],
+        ["\"", "\""],
+        ["'", "'"]
+    ]
+}
+\end{minted}
+In questo file sono configurati i simboli utilizzati per i commenti a blocco (\texttt{(*~..~*)}), le parentesi (\texttt{\{\}}, \texttt{[]}, \texttt{()}) e le coppie di simboli che vengono chiuse automaticamente durante la digitazione.
+
+\subsection{Configurazione dell'estensione}
+
+
+Infine, nel \textbf{file di configurazione} del plugin (\texttt{package.json}), sono definite tutte le informazioni necessarie per il riconoscimento e il corretto funzionamento dell'estensione all'interno di Visual Studio Code. Tra queste, troviamo il nome del plugin, la descrizione, il numero di versione, l'icona, le dipendenze da versioni specifiche di Visual Studio Code, nonché i riferimenti al repository e alle risorse grammaticali. Il codice è riportato di seguito:
+\begin{minted}[breaklines=true]{json}
+{
+  "name": "cduce-syntax-highlighting",
+  "displayName": "CDuce",
+  
+  "description": "Syntax highlighting for the CDuce programming language in Visual Studio Code.",
+  "version": "0.0.4",
+  "publisher": "FurTh3r",
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FurTh3r/cdduce-syntax-highlighting.git"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "cd",
+        "aliases": [
+          "CDuce",
+          "cd"
+        ],
+        "extensions": [
+          ".cd"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cd",
+        "scopeName": "source.cduce",
+        "path": "./syntaxes/cd.tmLanguage.json"
+      }
+    ]
+  }
+}
+\end{minted}
+
+\paragraph{Nel dettaglio:}
+\begin{itemize}
+  \item \texttt{name}, \texttt{displayName}, \texttt{description} e \texttt{version} definiscono le informazioni di base sull'estensione.
+  \item \texttt{publisher} indica l'autore o l'organizzazione che pubblica il plugin.
+  \item \texttt{icon} specifica il file dell'icona da visualizzare nella pagina dell'estensione.
+  \item \texttt{engines.vscode} imposta la versione minima di Visual Studio Code necessaria per utilizzare l'estensione.
+  \item \texttt{repository} fornisce un link al codice sorgente del progetto.
+  \item \texttt{categories} permette di classificare l'estensione all'interno del marketplace di Visual Studio Code (in questo caso, come linguaggio di programmazione).
+  \item \texttt{contributes.languages} definisce l'associazione tra l'estensione \texttt{.cd} e il linguaggio \texttt{CDuce}, indicando anche il file di configurazione del linguaggio (ad esempio, per parentesi o commenti).
+  \item \texttt{contributes.grammars} specifica la grammatica utilizzata per l'evidenziazione della sintassi, collegandola al linguaggio CDuce tramite lo \texttt{scopeName}.
+\end{itemize}
+
+Questo file consente quindi di registrare il plugin come estensione per Visual Studio Code, associarlo correttamente all'identificativo del linguaggio \texttt{CDuce}, e caricare automaticamente la grammatica sintattica definita nel file \texttt{cd.tmLanguage.json}.
+
+\section{Come funziona il plugin}
+
+Quando un file con estensione \texttt{.cd} viene aperto in Visual Studio Code, il plugin carica la grammatica di sintassi e applica l'evidenziazione dei vari elementi del codice, come le parole chiave, i tipi di dati, i commenti e le stringhe. Grazie alle regole definite nella grammatica, ogni componente del linguaggio CDuce viene riconosciuto e colorato in modo appropriato, migliorando la comprensione e la leggibilità del codice.
+
+\section{Come creare un plugin di highlighting della sintassi per Visual Studio Code}
+
+Creare un plugin di highlighting della sintassi in Visual Studio Code segue un processo strutturato:
+
+\begin{enumerate}
+    \item \textbf{Impostazione dell'Ambiente di Sviluppo:} Per sviluppare un'estensione per Visual Studio Code, è necessario avere \texttt{Node.js} installato, insieme al pacchetto \texttt{yo} e al generatore di estensioni di Visual Studio Code. Questi strumenti permettono di creare e gestire il progetto di estensione.
+    \item \textbf{Definire la Grammatura:} La parte cruciale per l'highlighting della sintassi è la creazione di una grammatica di sintassi utilizzando \textbf{TextMate grammars}. Queste grammatiche sono file JSON che definiscono le regole di corrispondenza per parole chiave, operatori, commenti, e così via. La grammatica deve essere adattata alle esigenze specifiche del linguaggio, riconoscendo la struttura sintattica del linguaggio da evidenziare.
+    \item \textbf{Creazione del Plugin:} Una volta definita la grammatica, il passo successivo è creare un'estensione in Visual Studio Code. Questo viene fatto utilizzando il framework di estensione di VS Code e il generatore \texttt{yo code}. All'interno di questo progetto, è necessario configurare il file \texttt{package.json}, che contiene le informazioni sul plugin, le sue dipendenze e i comandi.
+    \item \textbf{Test e Debugging:} Dopo aver creato l'estensione e implementato la grammatica di sintassi, è importante testare il plugin in Visual Studio Code per assicurarsi che l'highlighting venga applicato correttamente su file con l'estensione appropriata. È possibile eseguire il plugin in \textbf{modalità di debug} direttamente dall'editor, effettuando test su vari esempi di codice.
+    \item \textbf{Pubblicazione:} Una volta completato il plugin, può essere pubblicato attraverso il marketplace di Visual Studio Code, utilizzando strumenti come \texttt{vsce} (Visual Studio Code Extension CLI). Questo consente agli utenti di scaricare e installare facilmente l'estensione.
+\end{enumerate}
+
+\section{Conclusioni}
+
+La creazione del plugin CDuce Syntax Highlighting ha richiesto una buona comprensione delle API di Visual Studio Code e delle tecniche di definizione delle grammatiche di sintassi. Utilizzando le grammatiche TextMate, il plugin è riuscito a fornire l'highlighting della sintassi completa per il linguaggio CDuce, migliorando l'esperienza di programmazione per gli utenti che lavorano con questo linguaggio. La configurazione di simboli, parentesi e coppie di auto-completamento rende l'editing del codice ancora più intuitivo e produttivo.
